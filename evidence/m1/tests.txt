@@ -1,28 +1,9 @@
 
  RUN  v5.1.2 /Users/abdulhamid/Downloads/crumbwheel
 
- ❯ tests/bot-track.test.ts (2 tests | 1 failed) 5375ms
-   ❯ bot on the test track, keys only, 0.2 s delay, classic (2)
-     × finishes the test track 20 times out of 20 in classic 5306ms
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  tests/bot-track.test.ts > bot on the test track, keys only, 0.2 s delay, classic > finishes the test track 20 times out of 20 in classic
-TestTimeoutError: Test timed out in 5000ms.
-If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
- ❯ tests/bot-track.test.ts:7:3
-      5|
-      6| describe('bot on the test track, keys only, 0.2 s delay, classic', () …
-      7|   it('finishes the test track 20 times out of 20 in classic', () => {
-       |   ^
-      8|     const track = testTrack();
-      9|     for (let seed = 1; seed <= 20; seed++) {
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
-
-
- Test Files  1 failed | 4 passed (5)
-      Tests  1 failed | 65 passed (66)
-   Start at  19:20:14
-   Duration  5.68s (tests 97%, transform 1%, import 1%)
+ Test Files  5 passed (5)
+      Tests  85 passed (85)
+   Start at  19:20:29
+   Duration  3.23s (tests 97%, import 1%, transform 1%)
 
