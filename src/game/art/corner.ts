@@ -8,6 +8,7 @@ import { FOG_TOP, air, fogRipple, sunDir } from './light.ts';
 import { lanternLook } from './materials.ts';
 import type { Materials } from './materials.ts';
 import { NO_AO_LAYER } from './post.ts';
+import { Scatter, complete } from './scatter.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 import { SLAB_LENGTH, THICKNESS, buildWaffle, noise2 } from './waffle.ts';
@@ -22,24 +23,14 @@ export interface Stage { detail: boolean; effects: boolean }
 
 export function buildCorner(track: Track, assets: Assets, mats: Materials, stage: Stage): World {
   const group = new THREE.Group();
-  const { props, textures } = assets;
+  const { props } = assets;
   const rng = makeRng(20);
   const span = (a: number, b: number): number => a + (b - a) * rng();
   const o = new THREE.Object3D();
   o.rotation.order = 'YZX';
 
-  /** Many copies of one prop. */
-  const scatter = (name: string, matrices: THREE.Matrix4[], cast: boolean, material?: THREE.Material): void => {
-    if (!matrices.length) return;
-    for (const p of props[name]!) {
-      const mesh = new THREE.InstancedMesh(p.geometry, material ?? mats.named[p.material]!, matrices.length);
-      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.castShadow = cast;
-      mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
-      group.add(mesh);
-    }
-  };
+  const field = new Scatter(props, mats.named);
+  group.add(field.group);
   const at = (x: number, y: number, z: number, turn: [number, number, number] = [0, 0, 0], scale: number | [number, number, number] = 1): THREE.Matrix4 => {
     o.position.set(x, y, z);
     o.rotation.set(...turn);
@@ -49,21 +40,21 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
     return o.matrix.clone();
   };
 
-  group.add(buildWaffle(track, mats.waffle));
+  buildWaffle(track, mats.waffle, field);
 
   // --- Our roof: overlapping slates, laid course by course, with slips and gaps.
-  const near = (x: number, z: number): number => {
+  const reach = (x: number, z: number): number => {
     let best = Infinity;
     for (let i = 0; i < track.samples.length; i += 10) best = Math.min(best, Math.hypot(track.samples[i]!.x - x, track.samples[i]!.z - z));
     return best;
   };
-  const slates: THREE.Matrix4[][] = Array.from({ length: 12 }, () => []);
+  const slates: THREE.Matrix4[] = [];
   const WIDE = 5.62;
   const GAUGE = 4.35;
   const SLATE = 9.8;
   const x0 = -24;
   const x1 = 96;
-  const mosses: THREE.Matrix4[][] = [[], [], [], []];
+  const mosses: THREE.Matrix4[] = [];
   for (const side of [-1, 1]) for (let row = 0; row * GAUGE < EAVES; row++) for (let c = 0; ; c++) {
     const x = x0 + (c + (row % 2) * 0.5) * WIDE;
     if (x > x1) break;
@@ -77,10 +68,10 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
     const tilt = new THREE.Matrix4().makeRotationZ(-PITCH + 0.094 + span(-0.006, 0.016));
     const spin = new THREE.Matrix4().makeRotationY(span(-0.013, 0.013) + (slip > 0.4 ? span(-0.07, 0.07) : 0));
     m.multiply(tilt).multiply(spin);
-    const close = near(x, z) < 20;
+    const close = reach(x, z) < 20;
     // Slates past the end of the view, or below the fog, are never seen.
     if (y < -38) continue;
-    slates[Math.floor(rng() * 6) + (close ? 0 : 6)]!.push(m);
+    slates.push(m);
     if (stage.detail && close && row > 0 && rng() < 0.72) {
       // Moss grows where water lingers: along the lower lip, most of all at the corners.
       const n = 1 + Math.floor(rng() * 2.6);
@@ -88,15 +79,15 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
         const wide = span(0.22, 0.6) * (rng() < 0.15 ? 1.7 : 1);
         const across = rng() < 0.6 ? Math.sign(rng() - 0.5) * (2.6 - wide * 0.8) : span(-2, 2);
         const spot = at(SLATE - span(0.35, 0.6), 0.16, across, [0, span(-0.12, 0.12), -0.1], [span(0.28, 0.5), span(0.09, 0.16), wide]);
-        mosses[Math.floor(rng() * 4)]!.push(m.clone().multiply(spot));
+        mosses.push(m.clone().multiply(spot));
       }
     }
   }
-  slates.forEach((list, i) => scatter(`slate${i % 6}`, list, i < 6));
-  mosses.forEach((list, i) => scatter(`moss${i}`, list, true));
+  field.add(['slate0', 'slate1', 'slate2', 'slate3'], slates, { cast: true, far: 'slateFar', within: 24 });
+  field.add(['moss0', 'moss1'], mosses, { cast: true, far: null, within: 34 });
   const ridges: THREE.Matrix4[] = [];
   for (let x = x0; x < x1; x += 8.9) ridges.push(at(x, RIDGE_Y - 0.08 + noise2(x * 0.05, 9, 3) * 0.2, 0, [span(-0.03, 0.03), span(-0.012, 0.012), span(-0.008, 0.008)]));
-  scatter('ridge', ridges, true, mats.named.ridge);
+  field.add('ridge', ridges, { cast: true, material: mats.named.ridge!, far: 'ridgeFar', within: 40 });
   // The dark underside, so no light shows between slates.
   const felt = new THREE.Mesh(new THREE.BufferGeometry(), mats.named.soot!);
   const drop = EAVES * Math.sin(PITCH);
@@ -108,7 +99,7 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
   group.add(felt);
 
   // --- Chimney stacks: one on the corner, more marching away along the ridge.
-  scatter('stack', [at(47, -30, 24), at(97, -23, -3, [0, 0.01, 0]), at(-21, -30, -34, [0, 0.02, 0])], true);
+  for (const m of [at(47, -30, 24), at(97, -23, -3, [0, 0.01, 0]), at(-21, -30, -34, [0, 0.02, 0])]) field.add('stack', [m], { cast: true, far: 'stackFar', castFar: true, within: 42 });
 
   // --- Terraces standing in the fog. Each row runs along x, so the houses are turned a quarter.
   const houses: THREE.Matrix4[] = [];
@@ -123,21 +114,20 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
       (Math.abs(z) < 400 && x > 60 && x < 460 ? houses : distant).push(at(x, -9 + step + span(-7, 5) - Math.abs(z) * 0.006, z + span(-3, 3), [0, quarter + (z < 0 ? 0 : Math.PI), 0], [1, 1, 1]));
     }
   }
-  scatter('terrace', houses, false);
-  props.terraceFar = props.terrace!.filter((p) => ['farslate', 'wall', 'stone', 'pot'].includes(p.material));
-  scatter('terraceFar', distant, false);
-  scatter('spire', [at(690, -34, -655, [0, 0.3, 0], 1.25), at(1180, -40, 330, [0, 0.2, 0], 1.1)], false);
+  field.add('terrace', houses, { far: 'terraceFar', within: 260 });
+  field.add('terraceFar', distant);
+  field.add('spire', [at(690, -34, -655, [0, 0.3, 0], 1.25), at(1180, -40, 330, [0, 0.2, 0], 1.1)]);
   const aerials: THREE.Matrix4[] = [at(66, RIDGE_Y - 8, -11, [0.03, 0.5, -0.05], 0.62)];
   houses.forEach((h, i) => {
     if (i % 2) return;
     const p = new THREE.Vector3(span(-14, 14), 30, 50).applyMatrix4(h);
     aerials.push(at(p.x, p.y, p.z, [span(-0.06, 0.06), span(0, 6), span(-0.06, 0.06)], span(0.8, 1.3)));
   });
-  if (stage.detail) scatter('aerial', aerials, false);
+  if (stage.detail) field.add('aerial', aerials);
 
   // --- Chopstick trestles, lashed with twine, hold every joint up.
   const stick = new THREE.CylinderGeometry(0.062, 0.078, 1, 12, 1).translate(0, 0.5, 0);
-  stick.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(stick.getAttribute('position').count * 3).fill(1), 3));
+  complete(stick);
   const sticks: THREE.Matrix4[] = [];
   const knots: THREE.Matrix4[] = [];
   const between = (a: THREE.Vector3, b: THREE.Vector3, thick = 1): void => {
@@ -182,7 +172,7 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
       lash.setMatrixAt(i * 5 + k, m.clone().multiply(local));
     }
   });
-  wrap.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(wrap.getAttribute('position').count * 3).fill(1), 3));
+  complete(wrap);
   lash.castShadow = lash.receiveShadow = true;
   lash.computeBoundingSphere();
   group.add(lash);
@@ -207,18 +197,19 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
     const lamp = new THREE.Vector3(0, 2.02, -0.5).applyEuler(g.rotation).add(g.position);
     return { s, position: new THREE.Vector3(p.x, p.y + 1.4, p.z), lamp, light: (on: number) => (look.lit.value = on), fade: (a: number) => (look.fade.value = a) };
   });
+  const eye = new THREE.Vector3();
   const candle = new THREE.PointLight(0xff9a45, 0, 9, 2);
   group.add(candle);
 
-  if (stage.detail) dress(track, group, mats, assets, scatter, at, rng);
+  if (stage.detail) dress(track, group, mats, field, at, rng);
   const fogSheets = stage.effects ? makeFogSea(assets) : [];
   fogSheets.forEach((m) => group.add(m));
   if (stage.effects) group.add(makeMotes());
-  void textures;
 
   return {
     group, lanterns,
-    update: (_dt, _x, _z, lantern) => {
+    update: (_dt, x, y, z, lantern) => {
+      field.update(eye.set(x, y, z));
       const l = (lanterns as (World['lanterns'][number] & { lamp: THREE.Vector3 })[])[lantern < 0 ? 0 : lanterns.findIndex((q) => q.s === lantern)] ?? null;
       if (l && stage.detail) {
         candle.position.copy(l.lamp);
@@ -230,8 +221,7 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
 
 /** Crumbs, sugar, dew, a feather and a ticket stub: the things that say how small this is. */
 function dress(
-  track: Track, group: THREE.Group, mats: Materials, assets: Assets,
-  scatter: (name: string, m: THREE.Matrix4[], cast: boolean, material?: THREE.Material) => void,
+  track: Track, group: THREE.Group, mats: Materials, field: Scatter,
   at: (x: number, y: number, z: number, turn?: [number, number, number], scale?: number | [number, number, number]) => THREE.Matrix4,
   rng: () => number,
 ): void {
@@ -260,7 +250,7 @@ function dress(
     const size = span(0.007, 0.0135);
     grains.push(at(p.x, p.y + (onRidge ? 0.008 : -0.2) + size, p.z, spin(), size));
   }
-  crumbs.forEach((m, i) => scatter(`crumb${i}`, m, true, mats.crumbs));
+  crumbs.forEach((m, i) => field.add(`crumb${i}`, m, { cast: true, material: mats.crumbs }));
   const many = (g: THREE.BufferGeometry, m: THREE.Material, list: THREE.Matrix4[], cast: boolean): void => {
     const mesh = new THREE.InstancedMesh(g, m, list.length);
     list.forEach((x, i) => mesh.setMatrixAt(i, x));
@@ -279,27 +269,32 @@ function dress(
     const w = 3.05 * 1.12;
     dew.push(at(x, RIDGE_Y - 0.08 + (Math.cos(a) - 1) * 3.05 * 1.25 + 3.05 * 0.16 + 0.015, Math.sin(a) * w, [a, 0, 0], [size, size * 0.6, size]));
   }
-  const drops = new THREE.SphereGeometry(1, 10, 8);
+  const drops = new THREE.SphereGeometry(1, 8, 5);
   many(drops, mats.dew, dew, false);
   group.children.at(-1)!.layers.set(NO_AO_LAYER);
 
   const lay = (name: string, s: number, e: number, y: number, turn: [number, number, number], scale = 1): void => {
     const q = track.at(s);
     const p = track.point(s, e);
-    scatter(name, [at(p.x, p.y + y, p.z, [turn[0], turn[1] - q.heading, turn[2]], scale)], true);
+    field.add(name, [at(p.x, p.y + y, p.z, [turn[0], turn[1] - q.heading, turn[2]], scale)], { cast: true });
   };
   // Both lie at the edge, clear of the riding line.
   // The feather has come to rest on the ridge tiles, on the shady side.
-  scatter('feather', [at(16.4, RIDGE_Y - 0.2, 1.85, [0.62, -0.32, -0.03], 1.1)], true);
+  field.add('feather', [at(16.4, RIDGE_Y - 0.2, 1.85, [0.62, -0.32, -0.03], 1.1)], { cast: true });
   lay('ticket', 11.2, -1.62, 0.035, [0.05, 0.45, 0.03], 0.95);
-  void assets;
 }
 
 /** The sea of fog: soft sheets sliding over one another, each lit from the sun's side. */
 function makeFogSea(assets: Assets): THREE.Mesh[] {
   const { positionWorld, positionLocal, cameraPosition, texture, vec2, vec3, float, mix, smoothstep, normalize, time, dot, max, pow } = T;
   const maps = assets.textures;
-  const plane = new THREE.PlaneGeometry(4400, 4400, 110, 110).rotateX(-Math.PI / 2).translate(900, 0, 0);
+  // Squares of 40 units near the road, growing further out, where the swell is lost in haze anyway.
+  const line = [-4000, -2400, -1600, -1120, -800, -600, -480];
+  for (let x = -400; x < 720; x += 40) line.push(x);
+  line.push(720, 840, 1040, 1360, 1840, 2560, 3600);
+  const plane = new THREE.PlaneGeometry(1, 1, line.length - 1, line.length - 1).rotateX(-Math.PI / 2);
+  const spot = plane.getAttribute('position');
+  for (let i = 0; i < spot.count; i++) spot.setXYZ(i, line[i % line.length]!, 0, line[Math.floor(i / line.length)]! - 160);
   return [-54, -49, -45, -41.5, -38.5, -36].map((y, i) => {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     const xz: Node = positionWorld.xz;

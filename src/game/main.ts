@@ -133,7 +133,7 @@ function present(alpha: number, dt: number): void {
   if (rig.root.visible) rig.update(pose, dt);
   tumbles.update(dt);
   for (const l of world.lanterns) l.light(l.s <= run.lantern ? 1 : 0);
-  world.update?.(dt, pose.x, pose.z, run.lantern);
+  world.update?.(dt, pose.x, pose.y, pose.z, run.lantern);
   const target = new THREE.Vector3(pose.x, pose.y + 1.2, pose.z);
   fadeBlockers(view.camera.position, target, blockers);
   light.follow(pose.x, pose.y, pose.z);

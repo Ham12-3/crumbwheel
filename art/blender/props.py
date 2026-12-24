@@ -91,6 +91,7 @@ out.append(lantern)
 
 # ---- Chimney stack: every brick is its own shape. Long side across the roof.
 b = Builder()
+bricks, pots = [], []   # remembered, so the distant stack has every brick in the same place
 L, W, T, H = 4.55, 2.15, 1.36, 0.20   # brick length, width, height, mortar gap
 def course(y, hx, hz, shift, tone=1.0, grow=0):
     hx, hz = hx + grow, hz + grow
@@ -111,7 +112,9 @@ def course(y, hx, hz, shift, tone=1.0, grow=0):
             shade = tone * np.clip(rng.normal(0.62, 0.2), 0.2, 1.05)
             hue = rng.random()
             turn = rot_y(rng.normal(0, 0.010)) @ rot_z(rng.normal(0, 0.006))
-            b.box(box_lo, box_hi, 'brick', (shade, hue, rng.random()), bevel=0.10, turn=turn, jitter=0.025, rng=rng)
+            tone3 = (shade, hue, rng.random())
+            b.box(box_lo, box_hi, 'brick', tone3, bevel=0.10, turn=turn, jitter=0.025, rng=rng)
+            bricks.append((box_lo, box_hi, tone3, turn))
 hx, hz = 5.2, 17.0
 rows = 27
 b.box((-hx + 0.28, -14, -hz + 0.28), (hx - 0.28, rows * (T + H) - 14, hz - 0.28), 'mortar')
@@ -130,10 +133,21 @@ def pot(b, at, h, r, crown, seed, seg=72, col=(1, 1, 1)):
     b.lathe(p, seg, 'pot', col, at=at, wobble=0.012, seed=seed, wrap=2)
     b.lathe([(r * 0.71, h - 6), (0.0, h - 6)], 20, 'soot', at=at)
 for i, z in enumerate((-13.2, -6.7, 0.2, 6.6, 13.1)):
-    pot(b, (rng.normal(0, .25), top + 0.7, z), [15.5, 13.2, 17.5, 13.4, 15.2][i], [2.55, 2.6, 2.4, 2.65, 2.5][i], i == 2, i, col=(0.75 + 0.3 * rng.random(), rng.random(), 1))
+    pots.append(((rng.normal(0, .25), top + 0.7, z), [15.5, 13.2, 17.5, 13.4, 15.2][i], [2.55, 2.6, 2.4, 2.65, 2.5][i], i == 2, i, (0.75 + 0.3 * rng.random(), rng.random(), 1)))
+    pot(b, *pots[-1][:5], col=pots[-1][5])
 stack = b.object('stack', 7)
 sharp(stack, 40)
 out.append(stack)
+# The same stack for the distance: plain bricks and lighter pots.
+b = Builder()
+b.box((-hx + 0.28, -14, -hz + 0.28), (hx - 0.28, top, hz - 0.28), 'mortar')
+for lo, hi, tone3, turn in bricks: b.box(lo, hi, 'brick', tone3, turn=turn)
+b.add([(-hx, top + .1, -hz), (-hx, top + .1, hz), (0, top + 1.5, hz - 1.5), (0, top + 1.5, -hz + 1.5), (hx, top + .1, -hz), (hx, top + .1, hz)], [(0, 1, 2, 3), (3, 2, 5, 4), (1, 5, 2), (0, 3, 4)], 'mortar')
+for at, h, r, crown, seed, col in pots:
+    k = 1.1 if crown else 1
+    b.lathe([(r * 1.115, 0), (r * 1.1, .9), (r * .99, 2), (r * .84, h - 2.2), (r * k, h - 1.8), (r * k, h - 1.3), (r * .91 * k, h - .9), (r * .88 * k, h), (r * .7, h), (r * .7, h - 3)], 18, 'pot', col, at=at, wrap=2)
+    b.lathe([(r * .7, h - 2), (0, h - 2)], 9, 'soot', at=at)
+far = b.object('stackFar', 7); sharp(far, 40); out.append(far)
 
 # ---- Slates: eight different broken edges. Length runs along x, down the slope.
 for k in range(8):
@@ -159,6 +173,12 @@ for k in range(8):
     fix_normals(ob); sharp(ob, 50)
     out.append(ob)
 
+# A slate for the distance: top, lower lip and sides, nothing underneath.
+lx, lz, th = 9.8, 5.35, 0.44
+c8 = [(x, y, z) for y in (th / 2, -th / 2) for x in (0, lx) for z in (-lz / 2, lz / 2)]
+ob = mesh_object('slateFar', c8, [(0, 1, 3, 2), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], ('slate',), uv_scale=9, smooth=False)
+out.append(ob)
+
 # ---- Clay ridge tile, one per 9 units of roof ridge.
 nx, na = 13, 17
 v = []
@@ -179,6 +199,8 @@ f += [tuple(q + m for q in t[::-1]) for t in f]
 e = [j for j in range(na)] + [i * na + na - 1 for i in range(1, nx)] + [(nx - 1) * na + j for j in range(na - 2, -1, -1)] + [i * na for i in range(nx - 2, 0, -1)]
 f += [(e[i], e[(i + 1) % len(e)], e[(i + 1) % len(e)] + m, e[i] + m) for i in range(len(e))]
 ob = mesh_object('ridge', v, f, ('pot',), uv_scale=7); fix_normals(ob); sharp(ob, 45); out.append(ob)
+v = np.array([(x, (math.cos(a) - 1) * 3.05 * 1.25 + 3.05 * 0.16, math.sin(a) * 3.05 * 1.12) for x in (0, 9.05) for a in np.linspace(-1.05, 1.05, 7)])
+ob = mesh_object('ridgeFar', v, [(j, j + 1, j + 8, j + 7) for j in range(6)], ('pot',), uv_scale=7); out.append(ob)
 
 # ---- Moss cushions and crumbs: lumpy blobs.
 import bmesh
@@ -231,7 +253,7 @@ b.box((-20, -30, W / 2 - 7), (20, 30, W / 2 + 7), 'wall')
 b.box((-21.5, 24, W / 2 - 8.5), (21.5, 28, W / 2 + 8.5), 'wall')
 b.box((-20, 30, W / 2 - 7), (20, 32, W / 2 + 7), 'stone')
 for i in range(6):
-    b.lathe([(3.1, 0), (2.6, 9 + (i * 7 % 4)), (3.0, 10.5 + (i * 7 % 4)), (2.0, 10.6 + (i * 7 % 4)), (0, 9)], 10, 'pot', at=(-16.5 + i * 6.6, 32, W / 2), color=(0.8 + 0.25 * rng.random(), rng.random(), 1))
+    b.lathe([(3.1, 0), (2.6, 9 + (i * 7 % 4)), (3.0, 10.5 + (i * 7 % 4)), (2.0, 10.6 + (i * 7 % 4)), (0, 9)], 8, 'pot', at=(-16.5 + i * 6.6, 32, W / 2), color=(0.8 + 0.25 * rng.random(), rng.random(), 1))
 for s in (1, -1):
     for zc in (-24, 14):
         y0, x1 = -RH + 8, s * (D - 8)
@@ -250,6 +272,26 @@ for s in (1, -1):
             for y2 in (-1, 16, 33): b.box((min(lo, hi + s * .6), yy + y2, zc - 9), (max(lo, hi + s * .6), yy + y2 + 1.6, zc + 9), 'white')
 terrace = b.object('terrace', 38, smooth=False)
 out.append(terrace)
+
+# ---- The same house for the distance, where window bars and gutters are thinner than a pixel.
+b = Builder()
+roof(1); roof(-1)
+b.box((-D + 2, -RH - 60, -W / 2), (D - 2, -RH + 1, W / 2), 'wall')
+b.add([(0, 0, W / 2), (D, -RH, W / 2), (-D, -RH, W / 2)], [(0, 1, 2)], 'wall')
+b.add([(0, 0, -W / 2), (D, -RH, -W / 2), (-D, -RH, -W / 2)], [(0, 2, 1)], 'wall')
+for s in (1, -1):
+    b.box((s * D - 3, -RH - 6, -W / 2), (s * D + 3, -RH + 11.5, W / 2), 'wall')
+    b.add([(0, 5, W / 2 - 3), (s * D, -RH + 11, W / 2 - 3), (s * D, -RH + 11, W / 2 + 3), (0, 5, W / 2 + 3), (0, -6, W / 2 - 3), (s * D, -RH - 4, W / 2 - 3), (s * D, -RH - 4, W / 2 + 3), (0, -6, W / 2 + 3)], [(0, 1, 2, 3), (4, 5, 1, 0), (3, 2, 6, 7)], 'wall')
+    for zc in (-24, 14):
+        y0, x1 = -RH + 8, s * (D - 8)
+        b.box((min(s * 14, x1), y0, zc - 11), (max(s * 14, x1), y0 + 25, zc + 11), 'farslate')
+        xa, xb = s * 6, x1 + s * 2.5
+        b.add([(xa, y0 + 25, zc - 13), (xb, y0 + 25, zc - 13), (xb, y0 + 25, zc + 13), (xa, y0 + 25, zc + 13), (xa, y0 + 30, zc), (xb, y0 + 30, zc)], [(0, 1, 5, 4), (3, 4, 5, 2), (1, 2, 5)], 'farslate')
+b.box((-20, -30, W / 2 - 7), (20, 32, W / 2 + 7), 'wall')
+b.box((-21.5, 24, W / 2 - 8.5), (21.5, 28, W / 2 + 8.5), 'wall')
+for i in range(6):
+    b.lathe([(3.0, 0), (2.6, 10.6 + (i * 7 % 4)), (0, 10.6 + (i * 7 % 4))], 5, 'pot', at=(-16.5 + i * 6.6, 32, W / 2), color=(0.8 + 0.04 * i, 0.15 * i, 1))
+out.append(b.object('terraceFar', 38, smooth=False))
 
 # ---- A plain parish spire for the skyline, not modelled on a real one.
 b = Builder()

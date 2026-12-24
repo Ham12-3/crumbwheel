@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { complete } from './scatter.ts';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const TEXTURES = ['biscuit_m', 'biscuit_n', 'crumb_m', 'crumb_n', 'crust_m', 'crust_n', 'fog', 'slate_m', 'slate_n', 'stone_m', 'stone_n', 'wall_m', 'wall_n', 'wood_m', 'wood_n'] as const;
@@ -47,11 +48,7 @@ export async function loadAssets(renderer: THREE.WebGPURenderer): Promise<Assets
   const parts = pieces(mouse.scene);
   const kit = pieces(props.scene);
   // Give every piece the same attributes, so one material can serve several.
-  for (const list of [...Object.values(kit), ...Object.values(parts)]) for (const { geometry: g } of list) {
-    const n = g.getAttribute('position').count;
-    if (!g.getAttribute('color')) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-    if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-  }
+  for (const list of [...Object.values(kit), ...Object.values(parts)]) for (const { geometry: g } of list) complete(g);
   let bones: string[] = [];
   mouse.scene.traverse((o) => {
     const m = o as THREE.SkinnedMesh;

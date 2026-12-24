@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { clamp, makeRng, smoothstep } from '../../sim/math.ts';
 import type { Track } from '../../sim/track.ts';
 import { tuning } from '../../sim/tuning.ts';
+import type { Scatter } from './scatter.ts';
 
 export const SLAB_LENGTH = 4;
 export const THICKNESS = 0.44;
@@ -30,15 +31,16 @@ function ridgeAt(u: number): number {
   const d = Math.abs(u - Math.round(u / p) * p);
   return 1 - smoothstep(r / 2 - 0.012, r / 2 + 0.062, d);
 }
-const STOPS = [0, 0.045, 0.072, 0.12, 0.25, 0.38, 0.4, 0.428, 0.455];
+/** Where the surface is sampled across one pocket: every curve close up, only the shape further off, then ridge and floor. */
+const STOPS = [[0, 0.045, 0.072, 0.12, 0.25, 0.38, 0.4, 0.428, 0.455], [0.05, 0.13, 0.37, 0.45], [0, 0.25]] as const;
 
-function slab(track: Track, from: number, to: number, seed: number): THREE.BufferGeometry {
+function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 1 | 2): THREE.BufferGeometry {
   const pitch = tuning.track.wafflePitch;
   const rng = makeRng(seed + 11);
   const baked = 0.25 + rng() * 0.45;
   // Rows along the road: a rounded lip and a cut face at each end.
   const rows: [number, number][] = [[from + 0.012, THICKNESS], [from + 0.012, 0.075], [from + 0.022, 0.03], [from + 0.042, 0.008]];
-  for (let k = Math.round(from / pitch); k * pitch < to - 1e-6; k++) for (const o of STOPS) {
+  for (let k = Math.round(from / pitch); k * pitch < to - 1e-6; k++) for (const o of STOPS[detail]) {
     const s = k * pitch + o;
     if (s > from + 0.05 && s < to - 0.05) rows.push([s, 0]);
   }
@@ -51,7 +53,7 @@ function slab(track: Track, from: number, to: number, seed: number): THREE.Buffe
   const half = track.at((from + to) / 2).width / 2;
   const inner: number[] = [];
   const reach = half - 0.17;
-  for (let k = -Math.ceil(half / pitch); k <= half / pitch; k++) for (const o of STOPS) {
+  for (let k = -Math.ceil(half / pitch); k <= half / pitch; k++) for (const o of STOPS[detail]) {
     const e = k * pitch + o;
     if (Math.abs(e) < reach) inner.push(e);
   }
@@ -64,6 +66,7 @@ function slab(track: Track, from: number, to: number, seed: number): THREE.Buffe
     const rim = (side: number): [number, number, number, number][] => {
       const w = half + ragged(side);
       return ([[-0.15, 0.004, 0.25, 0], [-0.1, 0.0, 0.5, 0], [-0.055, 0.012, 0.75, 0], [-0.02, 0.04, 0.95, 0.03], [0, 0.1, 1, 0.09], [0.006, 0.19, 1, 0.18], [-0.012, 0.3, 0.9, 0.29], [-0.05, 0.39, 0.7, 0.39], [-0.12, THICKNESS, 0.5, 0.48]] as const)
+        .filter((_, i) => !detail || i % 2 === 0)
         .map(([o, y, p, a]) => [side * (w + o), y, p, side * a]);
     };
     const left = rim(-1).reverse();
@@ -108,12 +111,26 @@ function slab(track: Track, from: number, to: number, seed: number): THREE.Buffe
   return g;
 }
 
-export function buildWaffle(track: Track, material: THREE.Material): THREE.Group {
-  const group = new THREE.Group();
-  for (let s = 0, i = 0; s < track.length - 0.5; s += SLAB_LENGTH, i++) {
-    const mesh = new THREE.Mesh(slab(track, s, Math.min(s + SLAB_LENGTH, Math.floor(track.length / 0.5) * 0.5), i), material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+export function buildWaffle(track: Track, material: THREE.Material, scatter: Scatter): void {
+  const end = Math.floor(track.length / 0.5) * 0.5;
+  // Joints fall at every gap as well as every SLAB_LENGTH.
+  const cuts = [0, end, ...track.gaps.flatMap((g) => [g.from, g.to])].sort((a, b) => a - b);
+  let i = 0;
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const [from, to] = [cuts[c]!, cuts[c + 1]!];
+    if (!track.solidAt((from + to) / 2)) continue;
+    const parts = Math.max(1, Math.round((to - from) / SLAB_LENGTH));
+    const cut = (k: number): number => (k === parts ? to : k ? Math.round((from + (k * (to - from)) / parts) / 0.5) * 0.5 : from);
+    for (let k = 0; k < parts; k++, i++) {
+      const make = (detail: 0 | 1 | 2): THREE.Mesh => {
+        const mesh = new THREE.Mesh(slab(track, cut(k), cut(k + 1), i, detail), material);
+        mesh.castShadow = detail < 2;
+        mesh.receiveShadow = true;
+        scatter.group.add(mesh);
+        return mesh;
+      };
+      const [full, plain, faint] = [make(0), make(1), make(2)];
+      scatter.levels([full, plain, faint], [26, 90]);
+    }
   }
-  return group;
 }

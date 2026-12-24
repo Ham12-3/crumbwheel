@@ -6,7 +6,7 @@ import type { Node } from './tsl.ts';
 
 const {
   Fn, vec2, vec3, float, mix, smoothstep, texture, positionWorld, cameraViewMatrix, vec4, positionView, positionViewDirection, positionGeometry, normalView, normalWorld, normalGeometry, attribute, uv, dFdx, dFdy, cross, dot, max, min, inverseSqrt, normalize,
-  sqrt, clamp, hash, instanceIndex, abs, atan, fract, floor, pow, uniform, interleavedGradientNoise, screenCoordinate, varying, sin, time,
+  sqrt, clamp, hash, abs, atan, fract, floor, pow, uniform, interleavedGradientNoise, screenCoordinate, varying, sin, time,
 } = T;
 
 /** Tilts the surface by a normal map laid along `st`. Works for any st, not only the model's own. */
@@ -103,7 +103,7 @@ export function makeMaterials(maps: Textures): Materials {
   });
 
   // --- Roofs and walls.
-  const seed = instanceIndex.toFloat();
+  const seed = attribute('seed', 'float');
   const own = varying(hash(seed.add(3.7)));
   const own2 = varying(hash(seed.add(91.3)));
   const sst = uv().add(vec2(own.mul(7.3), own2.mul(3.1)));

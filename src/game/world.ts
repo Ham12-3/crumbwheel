@@ -19,7 +19,7 @@ const SURFACE_GREY: Record<SurfaceName, { color: number; roughness: number }> = 
 export interface World {
   group: THREE.Group;
   lanterns: { s: number; position: THREE.Vector3; light: (on: number) => void; fade: (opacity: number) => void }[];
-  update?: (dt: number, x: number, z: number, lantern: number) => void;
+  update?: (dt: number, x: number, y: number, z: number, lantern: number) => void;
 }
 
 /** A ribbon following the centre line from sample i to j, between two side offsets. */
