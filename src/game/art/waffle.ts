@@ -1,11 +1,13 @@
 /** Waffle road, built as real pockets from the same pitch and ridges the simulation rides on. */
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, makeRng, smoothstep } from '../../sim/math.ts';
 import type { Track } from '../../sim/track.ts';
 import { tuning } from '../../sim/tuning.ts';
 import type { Scatter } from './scatter.ts';
 
 export const SLAB_LENGTH = 4;
+const RUN = 4;
 export const THICKNESS = 0.44;
 /** Deeper than the 8 cm the wheel can feel. A round rim cannot reach the bottom, so the ride is the same. */
 const DEPTH = 0.21;
@@ -34,7 +36,7 @@ function ridgeAt(u: number): number {
 /** Where the surface is sampled across one pocket: every curve close up, only the shape further off, then ridge and floor. */
 const STOPS = [[0, 0.045, 0.072, 0.12, 0.25, 0.38, 0.4, 0.428, 0.455], [0.05, 0.13, 0.37, 0.45], [0, 0.25]] as const;
 
-function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 1 | 2): THREE.BufferGeometry {
+function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 1 | 2, broken: [boolean, boolean]): THREE.BufferGeometry {
   const pitch = tuning.track.wafflePitch;
   const rng = makeRng(seed + 11);
   const baked = 0.25 + rng() * 0.45;
@@ -44,8 +46,16 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
     const s = k * pitch + o;
     if (s > from + 0.05 && s < to - 0.05) rows.push([s, 0]);
   }
-  rows.push([to - 0.042, 0.008], [to - 0.022, 0.03], [to - 0.012, 0.075], [to - 0.012, THICKNESS]);
+  // The torn face needs more rows than a clean cut, to be rough all the way down.
+  if (broken[0] && !detail) rows.splice(1, 0, [from + 0.012, 0.33], [from + 0.012, 0.23], [from + 0.012, 0.14]);
+  rows.push([to - 0.042, 0.008], [to - 0.022, 0.03], [to - 0.012, 0.075], ...(broken[1] && !detail ? [[to - 0.012, 0.14], [to - 0.012, 0.23], [to - 0.012, 0.33]] as [number, number][] : []), [to - 0.012, THICKNESS]);
 
+  // Where the road has snapped off, the end is a bitten, uneven line instead of a clean cut.
+  const bite = (s: number, e: number): number => {
+    const jag = 0.06 + 0.11 * noise2(e * 1.7, seed, 21) + 0.07 * noise2(e * 5.3, seed, 22) + 0.035 * noise2(e * 15, seed, 23);
+    const near = (d: number): number => Math.max(0, jag) * smoothstep(0.4, 0.02, d);
+    return (broken[0] ? near(s - from) : 0) - (broken[1] ? near(to - s) : 0);
+  };
   const position: number[] = [];
   const color: number[] = [];
   const st: number[] = [];
@@ -87,8 +97,10 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
       down = drop === THICKNESS ? THICKNESS : Math.max(down, drop) - lump * (y > 0.1 ? 1.6 : 1);
       const x = -Math.sin(q.heading) * e;
       const z = Math.cos(q.heading) * e;
-      position.push(q.x + x, q.y - down, q.z + z);
-      color.push(h, Math.max(pale, 0.35 * smoothstep(0.34, 0.16, edge)), clamp(baked + (cell - 0.5) * 0.34, 0, 1));
+      const torn = drop > 0 && broken[s < (from + to) / 2 ? 0 : 1];
+      const along = bite(s, e) + (torn && drop > 0.05 ? Math.sign((from + to) / 2 - s) * 0.05 * noise2(e * 6, down * 9 + seed, 24) : 0);
+      position.push(q.x + x + Math.cos(q.heading) * along, q.y - down, q.z + z + Math.sin(q.heading) * along);
+      color.push(torn ? 0.4 : h, Math.max(pale, torn ? 1 : 0, 0.35 * smoothstep(0.34, 0.16, edge)), clamp(baked + (cell - 0.5) * 0.34, 0, 1));
       // Pocket walls use up texture too, or it would smear down them.
       // Each axis counts only its own walls. Sharing the depth between both ran the texture down at a slant.
       const wall = (u: number): number => (y < 0 ? DEPTH * (1 - ridgeAt(u)) : 0);
@@ -111,19 +123,24 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
   return g;
 }
 
-export function buildWaffle(track: Track, material: THREE.Material, scatter: Scatter): void {
+/** Builds the road and returns where its slabs meet, which is where it needs holding up. */
+export function buildWaffle(track: Track, material: THREE.Material, scatter: Scatter): number[] {
   const end = Math.floor(track.length / 0.5) * 0.5;
   // Joints fall at every gap as well as every SLAB_LENGTH.
   const cuts = [0, end, ...track.gaps.flatMap((g) => [g.from, g.to])].sort((a, b) => a - b);
+  const joints: number[] = [];
   let i = 0;
   for (let c = 0; c + 1 < cuts.length; c++) {
     const [from, to] = [cuts[c]!, cuts[c + 1]!];
     if (!track.solidAt((from + to) / 2)) continue;
     const parts = Math.max(1, Math.round((to - from) / SLAB_LENGTH));
     const cut = (k: number): number => (k === parts ? to : k ? Math.round((from + (k * (to - from)) / parts) / 0.5) * 0.5 : from);
-    for (let k = 0; k < parts; k++, i++) {
+    joints.push(from + 0.2, ...Array.from({ length: parts - 1 }, (_, k) => cut(k + 1)), to - 0.2);
+    // Four slabs to a mesh: fewer things to draw, and still small enough to swap by distance.
+    for (let k = 0; k < parts; i += RUN, k += RUN) {
       const make = (detail: 0 | 1 | 2): THREE.Mesh => {
-        const mesh = new THREE.Mesh(slab(track, cut(k), cut(k + 1), i, detail), material);
+        const run = Array.from({ length: Math.min(RUN, parts - k) }, (_, n) => slab(track, cut(k + n), cut(k + n + 1), i + n, detail, [k + n === 0 && from > 0, k + n === parts - 1 && to < end]));
+        const mesh = new THREE.Mesh(mergeGeometries(run), material);
         mesh.castShadow = detail < 2;
         mesh.receiveShadow = true;
         scatter.group.add(mesh);
@@ -133,4 +150,5 @@ export function buildWaffle(track: Track, material: THREE.Material, scatter: Sca
       scatter.levels([full, plain, faint], [26, 90]);
     }
   }
+  return joints;
 }

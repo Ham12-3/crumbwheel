@@ -125,7 +125,7 @@ class Builder:
             v[:, [0, 2]] *= 1 + wobble * noise3(v * 0.5 / max(1e-6, p[:, 0].max()) * 3, seed)[:, None]
         f, st = [], []
         rows = len(p)
-        tall = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]) / (2 * math.pi * p[0, 0]) * wrap
+        tall = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]) * (wrap / (2 * math.pi * p[0, 0]) if wrap else 0)
         for i in range(rows if closed else rows - 1):
             for j in range(seg):
                 k = (j + 1) % seg

@@ -1,6 +1,7 @@
 /** Every surface in the game. Roughness and colours are real-world values, in linear light. */
 import * as THREE from 'three/webgpu';
 import type { Textures } from './assets.ts';
+import { makeExtras } from './extras.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 
@@ -230,7 +231,7 @@ export function makeMaterials(maps: Textures): Materials {
 
   return {
     waffle, cocoa, cream, crumbs, sugar, dew,
-    named: { slate, brick, mortar, pot, ridge, wall, farslate, stone: plain, white, pane, metal, soot: sootMat, wood, twine, crumbs, feather: featherMat, quill, ticket, moss: mossMat, cocoa, cream },
+    named: { ...makeExtras(maps), slate, brick, mortar, pot, ridge, wall, farslate, stone: plain, white, pane, metal, soot: sootMat, wood, twine, crumbs, feather: featherMat, quill, ticket, moss: mossMat, cocoa, cream },
   };
 }
 

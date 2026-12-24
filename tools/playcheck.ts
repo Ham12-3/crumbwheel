@@ -59,6 +59,51 @@ await Promise.all([
     }),
   ),
   withChrome(async (p) => {
+    // Level 1: the counters, the sound, the pause panel and the finish.
+    await p.open('/?sound', 1280, 720);
+    const sound = (): Promise<{ context: string; playing: boolean }> => p.js('crumbwheel.sound.state');
+    check('no sound before the first key', (await sound()).context === 'none', (await sound()).context);
+    await key(p, 'keyDown', 'KeyW');
+    await key(p, 'keyUp', 'KeyW');
+    for (let i = 0; i < 60 && !(await sound()).playing; i++) await wait(50);
+    check('the first key starts the sound', (await sound()).playing && (await sound()).context === 'running', JSON.stringify(await sound()));
+    await p.js('crumbwheel.setBot(1)');
+    await p.js('crumbwheel.run.restart()');
+    await wait(1800);
+    const shown = await p.js<string>('document.querySelector("#sugar").textContent');
+    check('picking up a crystal shows in the corner', Number(shown) >= 1 && Number(shown) === (await p.js('crumbwheel.run.crystals.size')), shown);
+    await key(p, 'keyDown', 'Escape');
+    await key(p, 'keyUp', 'Escape');
+    await wait(100);
+    const t0 = await p.js<number>('crumbwheel.run.time');
+    await wait(400);
+    check('Esc pauses the ride', (await p.js<number>('crumbwheel.run.time')) === t0 && !(await p.js<boolean>('document.querySelector("#panel").hidden')), t0);
+    check('pausing holds the sound', (await sound()).context === 'suspended', (await sound()).context);
+    await p.js('(() => { const i = document.querySelector("[data-volume=music]"); i.value = "0.25"; i.dispatchEvent(new Event("input")); })()');
+    await key(p, 'keyDown', 'KeyM');
+    await key(p, 'keyUp', 'KeyM');
+    const kept = await p.js<{ music: number; muted: boolean }>('JSON.parse(localStorage.getItem("crumbwheel.sound"))');
+    check('volume and mute are remembered', kept.music === 0.25 && kept.muted, JSON.stringify(kept));
+    await key(p, 'keyDown', 'Escape');
+    await key(p, 'keyUp', 'Escape');
+    await wait(300);
+    check('Esc again carries on', (await p.js<number>('crumbwheel.run.time')) > t0 && (await sound()).context === 'running', await p.js<number>('crumbwheel.run.time'));
+    // Jump to the last lantern, let the bot bring it home, then hand the keys back.
+    await p.js('(() => { const r = crumbwheel.run; r.lantern = r.track.lanterns.at(-1); r.respawn(); })()');
+    for (let i = 0; i < 300 && (await p.js('crumbwheel.run.phase')) !== 'finished'; i++) await wait(50);
+    await p.js('crumbwheel.setBot(null)');
+    await wait(3500);
+    const card = await p.js<string>('document.querySelector("#card").innerText');
+    check('the finish shows time, crystals and falls, and waits', card.includes('of 50') && /falls?/i.test(card) && (await p.js('crumbwheel.run.phase')) === 'finished', card.replaceAll('\n', ' / '));
+    const upright = await rider(p, 'phi');
+    check('the mouse is still standing after the finish', Math.abs(upright) < 0.1, upright);
+    await key(p, 'keyDown', 'Space');
+    await key(p, 'keyUp', 'Space');
+    await wait(200);
+    check('a hop rides again from the start', (await p.js('crumbwheel.run.phase')) === 'riding' && (await rider(p, 's')) < 4 && (await p.js<number>('crumbwheel.run.crystals.size')) <= 1, await rider(p, 's'));
+    errors.push(...p.errors);
+  }),
+  withChrome(async (p) => {
     await p.open('/?track=m1&touch', 844, 390, true);
     const touch = (type: string, points: { x: number; y: number; id: number }[]): Promise<unknown> => p.send('Input.dispatchTouchEvent', { type, touchPoints: points });
     await touch('touchStart', [{ x: 150, y: 250, id: 1 }]);

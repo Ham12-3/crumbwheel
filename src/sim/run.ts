@@ -48,7 +48,12 @@ export class Run {
       return;
     }
     const cause = stepRider(this.rider, this.phase === 'finished' ? { ...NO_INPUT, throttle: -0.35 } : input, this.track, this.mode, DT);
-    if (this.phase === 'finished') return;
+    if (this.phase === 'finished') {
+      // The ride is over: the mouse rolls to a stop and stands there, whatever its lean was at the line.
+      this.rider.phi *= 1 - 3 * DT;
+      this.rider.w *= 1 - 6 * DT;
+      return;
+    }
     this.time += DT;
     if (cause) {
       this.falls.push({ cause, s: this.rider.s, at: this.time, warning: this.warningFor });

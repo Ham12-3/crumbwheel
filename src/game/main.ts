@@ -10,29 +10,33 @@ import { DT, tuning } from '../sim/tuning.ts';
 import type { AssistMode } from '../sim/tuning.ts';
 import { RideCamera, fadeBlockers } from './camera.ts';
 import { DebugPanel } from './debug.ts';
+import { Hud } from './hud.ts';
 import { Input } from './input.ts';
+import { Sound } from '../audio/sound.ts';
 import { MouseRig } from './mouse.ts';
 import { makeMouseArt } from './art/body.ts';
-import { buildCorner } from './art/corner.ts';
+import * as places from './art/places.ts';
+import { buildRooftops } from './art/rooftops.ts';
+import { makeSugar } from './art/sugar.ts';
 import { loadAssets } from './art/assets.ts';
 import { makeFog, makeLight } from './art/light.ts';
 import { makeMaterials } from './art/materials.ts';
 import { makePost } from './art/post.ts';
 import { AutoScale, pickQuality } from './art/quality.ts';
-import { SCENES, contactSheet } from './shots.ts';
+import { CORNER_VIEWS, SCENES, contactSheet } from './shots.ts';
 import { Tumbles } from './tumble.ts';
 import { blendPose } from './view.ts';
 import type { Pose } from './view.ts';
 import { buildWorld } from './world.ts';
 
 const query = new URLSearchParams(location.search);
-const trackId = query.get('track') ?? 'corner';
-const track = TRACKS[(trackId in TRACKS ? trackId : 'corner') as TrackId]();
+const asked = query.get('track') ?? (CORNER_VIEWS.has(query.get('shot') ?? '') ? 'corner' : 'sill');
+const trackId = (asked in TRACKS ? asked : 'sill') as TrackId;
+const track = TRACKS[trackId]();
 const mode = query.get('mode');
 const run = new Run(track, (['cosy', 'classic', 'pure'] as string[]).includes(mode ?? '') ? (mode as AssistMode) : 'classic');
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-const clock = document.querySelector<HTMLDivElement>('#time')!;
 const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: query.has('webgl') });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -51,11 +55,12 @@ light.bake(renderer, scene);
 /** ?upto=light|materials|detail shows the picture as it was after each step of building it. */
 const upto = query.get('upto') ?? 'effects';
 const stages = { detail: upto === 'detail' || upto === 'effects', effects: upto === 'effects' };
-const world = track.name === 'Sunrise corner' ? buildCorner(track, assets, looks, stages) : buildWorld(track);
+const world = trackId === 'corner' || trackId === 'sill' ? buildRooftops(track, places[trackId], assets, looks, stages) : buildWorld(track);
 const mouseArt = makeMouseArt(assets, looks, quality);
 const rig = new MouseRig(mouseArt);
 const tumbles = new Tumbles(track, mouseArt);
-scene.add(world.group, rig.root, tumbles.group);
+const sugar = makeSugar(track, assets, looks);
+scene.add(world.group, sugar.group, rig.root, tumbles.group);
 if (upto === 'light') {
   const clay = new THREE.MeshStandardNodeMaterial({ color: 0x9a958e, roughness: 0.9 });
   scene.traverse((o) => {
@@ -134,6 +139,7 @@ function present(alpha: number, dt: number): void {
   tumbles.update(dt);
   for (const l of world.lanterns) l.light(l.s <= run.lantern ? 1 : 0);
   world.update?.(dt, pose.x, pose.y, pose.z, run.lantern);
+  sugar.update(run.crystals, dt);
   const target = new THREE.Vector3(pose.x, pose.y + 1.2, pose.z);
   fadeBlockers(view.camera.position, target, blockers);
   light.follow(pose.x, pose.y, pose.z);
@@ -176,11 +182,28 @@ function stats(): string {
   ].join('\n');
 }
 
+const MOTION = 'crumbwheel.motion';
+function setReducedMotion(on: boolean): void {
+  view.reducedMotion = on;
+  try {
+    localStorage.setItem(MOTION, on ? 'reduced' : 'full');
+  } catch {
+    // Storage can be refused in private windows. It still holds for this visit.
+  }
+}
+try {
+  const wish = localStorage.getItem(MOTION);
+  if (wish) view.reducedMotion = wish === 'reduced';
+} catch {
+  // Then the system setting decides.
+}
 const panel = new DebugPanel({
   run, stats,
   reducedMotion: () => view.reducedMotion,
-  setReducedMotion: (on) => (view.reducedMotion = on),
+  setReducedMotion,
 });
+const sound = new Sound();
+const hud = new Hud({ run, sound, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion });
 
 let previous = 0;
 let debt = 0;
@@ -193,12 +216,18 @@ function frame(now: number): void {
   // After a long pause (a hidden tab), carry on rather than jump.
   const dt = Math.min(elapsed / 1000, 0.1);
   const keys = input.read();
-  if (input.takeRetry()) {
-    if (run.phase === 'finished') run.restart();
-    else run.respawn();
-  }
-  if (run.phase === 'finished' && run.phaseTime > 3) run.restart();
-  debt += dt;
+  if (input.takePause()) hud.pause(!hud.paused);
+  const retry = input.takeRetry();
+  if (hud.paused) {
+    input.hopUsed();
+    keys.hop = false;
+  } else if (run.phase === 'finished') {
+    // A hop or a tap rides again, once the card has been up long enough to read.
+    if (retry || (keys.hop && run.phaseTime > 1.4) || (bot && run.phaseTime > 6)) run.restart();
+    input.hopUsed();
+    keys.hop = false;
+  } else if (retry) run.respawn();
+  if (!hud.paused) debt += dt;
   while (debt >= DT) {
     tick(bot ? bot.next(run) : keys);
     if (keys.hop) {
@@ -207,15 +236,13 @@ function frame(now: number): void {
     }
     debt -= DT;
   }
-  present(debt / DT, dt);
+  present(debt / DT, hud.paused ? 0 : dt);
+  sound.follow(run);
   draw();
   if (!query.has('fixed') && auto.frame(elapsed)) resize();
   cost.push(performance.now() - started);
   if (cost.length > 20000) cost.splice(0, 10000);
-  const t = run.time;
-  clock.textContent = `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-  // The time fades once you are under way and comes back at the finish.
-  clock.style.opacity = run.phase === 'finished' || t % 30 < 4 ? '1' : '0.25';
+  hud.update(now / 1000);
   panel.update();
 }
 
@@ -238,12 +265,12 @@ const shot = query.get('shot');
 const sheet = query.get('sheet');
 if (shot && SCENES[shot]) {
   await rapierReady;
-  clock.hidden = true;
+  hud.hide();
   SCENES[shot](stageKit);
   renderer.setAnimationLoop(draw);
 } else if (sheet) {
   await rapierReady;
-  clock.hidden = true;
+  hud.hide();
   renderer.setAnimationLoop(() => {});
   await contactSheet(sheet, stageKit);
 } else {
@@ -255,7 +282,7 @@ if (shot && SCENES[shot]) {
 document.documentElement.dataset.ready = 'yes';
 Object.assign(window, {
   crumbwheel: {
-    ...stageKit, tuning, view, frames, cost, stats, renderer, scene, auto, quality,
+    ...stageKit, tuning, view, hud, sound, frames, cost, stats, renderer, scene, auto, quality,
     setBot: (seed: number | null) => (bot = seed === null ? null : new Bot(seed)),
   },
 });

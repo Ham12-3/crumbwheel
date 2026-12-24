@@ -11,10 +11,12 @@ export class Input {
   private stick: { id: number; x: number; lean: number } | null = null;
   private padHop = false;
   private padRetry = false;
+  private padPause = false;
+  private pauseQueued = false;
 
   constructor(surface: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLButtonElement) return;
       if (e.metaKey || e.ctrlKey) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
@@ -58,6 +60,9 @@ export class Input {
       const retry = pad.buttons[3]?.pressed ?? false;
       if (hop && !this.padHop) this.hopQueued = true;
       if (retry && !this.padRetry) this.retryQueued = true;
+      const pause = pad.buttons[9]?.pressed ?? false;
+      if (pause && !this.padPause) this.pauseQueued = true;
+      this.padPause = pause;
       this.padHop = hop;
       this.padRetry = retry;
     }
@@ -66,6 +71,13 @@ export class Input {
 
   hopUsed(): void {
     this.hopQueued = false;
+  }
+
+  /** The gamepad's menu button. */
+  takePause(): boolean {
+    const p = this.pauseQueued;
+    this.pauseQueued = false;
+    return p;
   }
 
   takeRetry(): boolean {

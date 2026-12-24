@@ -51,6 +51,7 @@ async function attach(url: string): Promise<Page> {
   let id = 0;
   const waiting = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
   const errors: string[] = [];
+  let thrown = 0;
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(String(e.data));
     if (m.id) {
@@ -58,7 +59,7 @@ async function attach(url: string): Promise<Page> {
       waiting.delete(m.id);
       if (m.error) w?.bad(new Error(m.error.message));
       else w?.ok(m.result);
-    } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    } else if (m.method === 'Runtime.exceptionThrown' && ++thrown) errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errors.push(m.params.args.map((a: any) => a.value ?? a.description).join(' '));
   });
   const send: Page['send'] = (method, params = {}) =>
@@ -79,7 +80,8 @@ async function attach(url: string): Promise<Page> {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
       await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
       await send('Page.navigate', { url: BASE + path });
-      for (let i = 0; i < 150; i++) {
+      const before = thrown;
+      for (let i = 0; i < 150 && thrown === before; i++) {
         await wait(100);
         if (await js<boolean>(`location.href === ${JSON.stringify(BASE + path)} && document.documentElement.dataset.ready === 'yes'`).catch(() => false)) return;
       }

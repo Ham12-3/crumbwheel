@@ -16,6 +16,8 @@ export interface ScatterOptions {
   /** Distance at which the lighter model takes over. */
   within?: number;
   layer?: number;
+  /** Keep all of these in one block. */
+  key?: string;
 }
 
 /** Materials read colour, uv and a seed from every model, so make sure each has them. */
@@ -28,7 +30,7 @@ export function complete(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** The same model with its own list of seeds. The big buffers are shared, not copied. */
-function seeded(g: THREE.BufferGeometry, seeds: Float32Array): THREE.BufferGeometry {
+export function seeded(g: THREE.BufferGeometry, seeds: Float32Array): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   out.index = g.index;
   for (const [name, a] of Object.entries(g.attributes)) if (name !== 'seed') out.setAttribute(name, a);
@@ -49,6 +51,11 @@ export class Scatter {
     this.named = named;
   }
 
+  /** Adds a model made in code. */
+  give(name: string, prop: Prop): void {
+    this.props[name] = prop;
+  }
+
   /** `options.far` items swap by block. `names` may give several models, picked per item. */
   add(name: string | string[], items: THREE.Matrix4[], options: ScatterOptions = {}): void {
     const names = Array.isArray(name) ? name : [name];
@@ -57,7 +64,7 @@ export class Scatter {
     items.forEach((m, i) => {
       const [x, , z] = m.elements.slice(12, 15) as [number, number, number];
       // Things without a far version are only split up when there are plenty of them.
-      const key = swaps || items.length > 200 ? `${Math.floor(x / CELL)},${z < 0 ? 0 : 1}` : 'all';
+      const key = options.key ?? (swaps || items.length > 200 ? `${Math.floor(x / CELL)},${z < 0 ? 0 : 1}` : 'all');
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push({ m, pick: i % names.length, seed: this.count++ % 60000 });
     });

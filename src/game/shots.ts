@@ -30,6 +30,9 @@ function portrait(k: StageKit, from: [number, number, number], to: [number, numb
   cam.updateProjectionMatrix();
 }
 
+/** These views belong to the M2 corner, not level 1. */
+export const CORNER_VIEWS = new Set(['corner', 'cornerBend', 'overlook', 'mouseBack', 'mouseSide', 'mouseFront', 'biscuit', 'waffle', 'waffleEdge', 'roofs', 'fog', 'slates', 'lantern', 'furClose', 'potBase', 'mossClose']);
+
 export const SCENES: Record<string, (k: StageKit) => void> = {
   // The beauty corner.
   corner: (k) => rideFrom(k, 4, 0.9),
@@ -49,6 +52,35 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
   furClose: (k) => (rideFrom(k, 9, 1), portrait(k, [-1.15, 1.75, 0.75], [0, 1.4, 0], 34)),
   potBase: (k) => (rideFrom(k, 12, 0.3), portrait(k, [3, 4.5, 1], [16, 0.5, 13], 34)),
   mossClose: (k) => (rideFrom(k, 14, 1), portrait(k, [0.5, 2.4, 1.2], [4, -2.6, 5.5], 40)),
+  // Level 1, in riding order.
+  spawn: (k) => k.advance(0.1),
+  sillStart: (k) => rideFrom(k, 3, 1),
+  sillWindow: (k) => rideFrom(k, 10, 1.2),
+  firstBend: (k) => rideFrom(k, mark(k, 'firstBend', -4), 1.6),
+  crack: (k) => rideFrom(k, mark(k, 'crack', -11), 1.2),
+  parapet: (k) => rideFrom(k, mark(k, 'parapet', -2), 1.6),
+  climbUp: (k) => rideFrom(k, mark(k, 'climb', -3), 2),
+  descent: (k) => rideFrom(k, mark(k, 'descent', -4), 1.2),
+  fastBend: (k) => rideFrom(k, mark(k, 'fastBend', -3), 1.6),
+  bigGap: (k) => rideFrom(k, mark(k, 'gap', -12), 1.3),
+  overGap: (k) => rideFrom(k, mark(k, 'gap', -8), 1.75),
+  sWay: (k) => rideFrom(k, mark(k, 'sBend', -3), 1.8),
+  alleyIn: (k) => rideFrom(k, mark(k, 'alley', -8), 1.2),
+  alley: (k) => rideFrom(k, mark(k, 'alley', 2), 1.4),
+  lastClimb: (k) => rideFrom(k, mark(k, 'lastClimb', -4), 1.8),
+  lastGap: (k) => rideFrom(k, mark(k, 'lastGap', -11), 1.2),
+  lastBends: (k) => rideFrom(k, mark(k, 'lastBends', -3), 2),
+  finishAhead: (k) => rideFrom(k, mark(k, 'homeStraight', -1), 1.2),
+  sugarClose: (k) => {
+    const c = k.track.crystals[1]!;
+    k.stage(c.s - 3);
+    portrait(k, [1.4, 0.75, c.e + 0.75], [3, 0.1, c.e], 34);
+  },
+  tornEdge: (k) => {
+    k.stage(mark(k, 'gap', -3));
+    portrait(k, [3.2, 1.9, 3.2], [3.6, -0.3, 0], 46);
+  },
+  bakery: (k) => (k.stage(8), portrait(k, [-2, 3.4, -1.6], [9, 4.5, 9], 50)),
   // The grey M1 track.
   start: (k) => rideFrom(k, 3, 0.6),
   bend: (k) => rideFrom(k, mark(k, 'sBend', -6), 2.4),

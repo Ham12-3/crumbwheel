@@ -33,7 +33,7 @@ export async function loadAssets(renderer: THREE.WebGPURenderer): Promise<Assets
   const base = import.meta.env.BASE_URL;
   const ktx = new KTX2Loader().setTranscoderPath(`${base}basis/`).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [maps, props, mouse] = await Promise.all([
+  const [maps, props, sill, mouse] = await Promise.all([
     Promise.all(TEXTURES.map(async (name) => {
       const t = await ktx.loadAsync(`${base}textures/${name}.ktx2`);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -42,11 +42,12 @@ export async function loadAssets(renderer: THREE.WebGPURenderer): Promise<Assets
       return [name, t] as const;
     })),
     gltf.loadAsync(`${base}models/props.glb`),
+    gltf.loadAsync(`${base}models/sill.glb`),
     gltf.loadAsync(`${base}models/mouse.glb`),
   ]);
   ktx.dispose();
   const parts = pieces(mouse.scene);
-  const kit = pieces(props.scene);
+  const kit = { ...pieces(props.scene), ...pieces(sill.scene) };
   // Give every piece the same attributes, so one material can serve several.
   for (const list of [...Object.values(kit), ...Object.values(parts)]) for (const { geometry: g } of list) complete(g);
   let bones: string[] = [];
