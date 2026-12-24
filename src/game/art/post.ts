@@ -29,10 +29,12 @@ export function makePost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, cam
     main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
   }
   const color: Node = main.getTextureNode();
+  // One stray bright pixel must not flare into a glowing ball.
+  const calm: Node = vec4(color.rgb.clamp(0, 24), 1);
   let image: Node = color;
   // Only the distance softens. Everything within 30 units, which is all the track you can react to, stays sharp.
   if (q.focus) image = dof(color, main.getViewZNode(), float(34), float(260), float(1.15));
-  image = image.rgb.add((bloom(color, 0.1, 0.35, 1.6) as Node).rgb);
+  image = image.rgb.add((bloom(calm, 0.1, 0.35, 1.6) as Node).rgb);
   image = renderOutput(vec4(image, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb;
   // Grade: a gentle S-curve, cool shadows, a touch more colour, darker corners, fine grain.
   const luma = dot(image, vec3(0.2126, 0.7152, 0.0722));

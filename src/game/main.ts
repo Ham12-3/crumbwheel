@@ -222,6 +222,16 @@ function frame(now: number): void {
 const stageKit = { view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
 export type StageKit = typeof stageKit;
 
+/** The first picture makes the graphics card build every material. Do that before the ride starts, not during it. */
+async function warmUp(): Promise<void> {
+  const { device } = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
+  for (let i = 0; i < 3; i++) {
+    draw();
+    await device?.queue.onSubmittedWorkDone();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
 resize();
 const rapierReady = tumbles.load();
 const shot = query.get('shot');
@@ -238,6 +248,8 @@ if (shot && SCENES[shot]) {
   await contactSheet(sheet, stageKit);
 } else {
   view.cut(pose, track);
+  present(1, 0);
+  await warmUp();
   renderer.setAnimationLoop(frame);
 }
 document.documentElement.dataset.ready = 'yes';

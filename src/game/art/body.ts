@@ -89,9 +89,9 @@ export function makeMouseArt(assets: Assets, look: Materials, q: Quality): Mouse
   const tip = level.div(reach);
   // Agouti hair: dark at the root, ochre band, then a few dark guard tips.
   const guard = smoothstep(0.93, 0.95, r1).mul(smoothstep(0.55, 0.95, tip)).mul(smoothstep(0.75, 0.45, tint.r));
-  const hair = tint.rgb.mul(mix(0.34, 1.2, smoothstep(0.05, 0.9, tip))).mul(r1.mul(0.24).add(0.9)).mul(mix(0.78, 1.25, clump));
+  const hair = tint.rgb.mul(mix(0.56, 1.12, smoothstep(0.05, 0.9, tip))).mul(r1.mul(0.24).add(0.9)).mul(mix(0.78, 1.25, clump));
   fur.colorNode = mix(hair, vec3(0.035, 0.025, 0.02), guard.mul(0.85));
-  fur.aoNode = mix(0.45, 1, tip);
+  fur.aoNode = mix(0.66, 1, tip);
   fur.emissiveNode = tint.rgb.mul(0.7).add(0.12).mul(sunlight).mul(rim).mul(behind).mul(tip.mul(tip)).mul(2.6);
 
   const through = (m: THREE.MeshSSSNodeMaterial, color: Node, scale: number, power = 3.5): void => {
@@ -113,23 +113,23 @@ export function makeMouseArt(assets: Assets, look: Materials, q: Quality): Mouse
   ear.colorNode = tint.rgb.mul(vec3(0.5, 0.45, 0.43));
   ear.roughnessNode = float(0.58);
   ear.normalNode = relief(texture(maps.crumb_n, place.zy.mul(2.6)), place.zy.mul(2.6), float(0.3));
-  through(ear, tint.rgb.mul(tint.rgb).mul(vec3(1.9, 0.85, 0.6)), 0.8, 2.8);
+  through(ear, tint.rgb.mul(tint.rgb).mul(vec3(1.5, 0.85, 0.65)), 0.55, 2.8);
   const claw = new THREE.MeshStandardNodeMaterial({ color: 0xc9b39c, roughness: 0.35 });
   const eye = new THREE.MeshPhysicalNodeMaterial({ color: 0x080504, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.015, ior: 1.38 });
-  const lid = new THREE.MeshStandardNodeMaterial({ color: 0x4a2f22, roughness: 0.7 });
+  const lid = new THREE.MeshStandardNodeMaterial({ color: 0x2a1c15, roughness: 0.75 });
   const nose = new THREE.MeshPhysicalNodeMaterial({ color: 0xb06a62, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 });
   const whisker = new THREE.MeshStandardNodeMaterial({ color: 0xe9e4da, roughness: 0.4 });
-  whisker.emissiveNode = sunlight.mul(behind).mul(0.7);
+  whisker.emissiveNode = sunlight.mul(behind).mul(0.4);
   // The tail is ringed with tiny scales and has a few short hairs.
   const tail = new THREE.MeshSSSNodeMaterial();
   // Dark on top, flesh below, as in the photos.
   const topside = smoothstep(-0.5, 0.6, sin(uv().x.mul(Math.PI * 2)));
   const ring = sin(uv().y.mul(610)).mul(0.5).add(0.5);
-  tail.colorNode = mix(vec3(0.46, 0.27, 0.23), vec3(0.17, 0.12, 0.105), topside).mul(mix(0.9, 1.04, ring));
+  tail.colorNode = mix(vec3(0.27, 0.18, 0.155), vec3(0.135, 0.1, 0.088), topside).mul(mix(0.9, 1.04, ring));
   tail.roughnessNode = float(0.55);
   const scale = vec2(uv().x.mul(2), uv().y.mul(9));
   tail.normalNode = relief(texture(maps.crumb_n, scale), scale, float(0.35));
-  through(tail, vec3(0.6, 0.15, 0.08), 0.6);
+  through(tail, vec3(0.45, 0.17, 0.1), 0.22);
 
   const biscuit = new THREE.Group();
   for (const p of assets.props.biscuit!) {
@@ -156,7 +156,7 @@ function whiskerGeometry(): THREE.BufferGeometry {
       const p = root.clone().addScaledVector(dir, long * t);
       p.y -= 0.075 * t * t;
       p.x -= 0.09 * t * t;
-      const r = 0.0021 * (1 - t * 0.82);
+      const r = 0.0015 * (1 - t * 0.82);
       const first = position.length / 3;
       for (const [u, w] of [[0, 1], [0.87, -0.5], [-0.87, -0.5]] as const) position.push(p.x + u * r, p.y + w * r, p.z);
       if (i < steps) for (let j = 0; j < 3; j++) {
@@ -271,7 +271,10 @@ export class MouseBody {
     for (const b of this.bones) b.matrix.copy(this.pose[b.name]!);
     for (const [k, g] of Object.entries(this.ends)) g.matrix.copy(this.pose[k]!);
     this.face.matrix.copy(this.pose.head!).multiply(SHIFT);
-    this.lids.forEach((lid, i) => (lid.rotation.x = (i ? 1 : -1) * (-1.05 + 2.5 * this.blink)));
+    this.lids.forEach((lid, i) => {
+      lid.visible = this.blink > 0.02;
+      lid.rotation.x = (i ? 1 : -1) * (-1.5 + 2.95 * this.blink);
+    });
     this.drawTail();
     this.root.updateMatrixWorld(true);
   }

@@ -5,7 +5,7 @@ import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 
 const {
-  Fn, vec2, vec3, float, mix, smoothstep, texture, positionWorld, positionView, positionGeometry, normalView, normalWorld, attribute, uv, dFdx, dFdy, cross, dot, max, min, inverseSqrt, normalize,
+  Fn, vec2, vec3, float, mix, smoothstep, texture, positionWorld, positionView, positionGeometry, normalView, normalWorld, normalGeometry, attribute, uv, dFdx, dFdy, cross, dot, max, min, inverseSqrt, normalize,
   sqrt, clamp, hash, instanceIndex, abs, atan, fract, floor, pow, uniform, interleavedGradientNoise, screenCoordinate, varying, sin, time,
 } = T;
 
@@ -63,7 +63,7 @@ export function makeMaterials(maps: Textures): Materials {
   const pale = vec3(0.8, 0.475, 0.155);
   // The cut side: browner towards the two irons, with a paler seam where they met.
   const across = wst.y.abs().sub(1.9);
-  const sides = clamp(abs(across.sub(0.2)).sub(0.05).mul(4.6).add(crust.b.sub(0.5).mul(1.1)), 0, 0.9).mul(smoothstep(0.02, 0.1, across));
+  const sides = clamp(abs(across.sub(0.25)).sub(0.05).mul(5).add(crust.b.sub(0.5).mul(1.1)), 0, 0.9).mul(smoothstep(0.02, 0.1, across));
   const waffleColor = mix(mix(golden, toasted, browned), mix(pale, toasted, sides), tint.y.mul(0.8)).mul(mix(0.84, 1.08, crust.g)).mul(mix(0.92, 1.05, crustFine.g));
   // Icing sugar settles on whatever faces up.
   const flecks = max(smoothstep(0.7, 0.84, map('crumb_m', wst.mul(3.1)).r).mul(0.9), smoothstep(0.74, 0.9, map('crumb_m', wst.mul(1.3).add(0.3)).r));
@@ -79,7 +79,7 @@ export function makeMaterials(maps: Textures): Materials {
   waffle.thicknessAmbientNode = float(0);
   waffle.thicknessAttenuationNode = float(0.5);
   waffle.thicknessPowerNode = float(3);
-  waffle.thicknessScaleNode = float(1.4);
+  waffle.thicknessScaleNode = float(0.75);
 
   // --- Biscuit. colour.x = 1 on the flat stamped face, y = crevice shade.
   const rimUv = vec2(atan(positionGeometry.y, positionGeometry.x).mul(0.5), positionGeometry.z);
@@ -110,13 +110,13 @@ export function makeMaterials(maps: Textures): Materials {
   const sm = map('slate_m', sst);
   const soot = map('fog', positionWorld.xz.mul(0.021)).r;
   const mossAt = map('fog', positionWorld.xz.mul(0.05).add(positionWorld.y.mul(0.03))).g;
-  const mossy = smoothstep(0.7, 0.86, mossAt.mul(0.72).add(smoothstep(8.6, 10, positionGeometry.x).mul(0.34)).add(sm.g.oneMinus().mul(0.16))).mul(max(smoothstep(0.02, 0.2, tint.y), smoothstep(8.8, 9.6, positionGeometry.x)));
+  const mossy = smoothstep(0.7, 0.86, mossAt.mul(0.72).add(smoothstep(8.6, 10, positionGeometry.x).mul(0.34)).add(sm.g.oneMinus().mul(0.16))).mul(max(smoothstep(0.02, 0.2, tint.y), smoothstep(8.8, 9.6, positionGeometry.x))).mul(smoothstep(0.55, 0.25, abs(normalGeometry.z)));
   // The gap between two slates shows the one beneath, in deep shade.
   const joint = mix(1, 0.06, smoothstep(0.34, 0.16, abs(positionGeometry.z)).mul(smoothstep(6.3, 5.5, positionGeometry.x)));
   const slateBase = mix(mix(vec3(0.022, 0.037, 0.066), vec3(0.042, 0.052, 0.086), own), vec3(0.062, 0.085, 0.125), own2.mul(own2)).mul(mix(0.7, 1.3, sm.r)).mul(mix(0.3, 1, smoothstep(0, 0.35, tint.y))).mul(own2.mul(0.9).add(0.55)).mul(joint).mul(mix(0.75, 1.1, soot));
   const lichen = smoothstep(0.71, 0.8, map('crumb_m', sst.mul(0.8)).b.mul(0.6).add(own2.mul(0.35)));
   const slate = std({
-    color: mix(mix(slateBase, vec3(0.3, 0.3, 0.24), lichen.mul(0.4)), mix(vec3(0.15, 0.16, 0.022), vec3(0.34, 0.27, 0.035), sm.b), mossy.mul(0.85)),
+    color: mix(mix(slateBase, vec3(0.3, 0.3, 0.24), lichen.mul(0.4)), mix(vec3(0.15, 0.16, 0.022), vec3(0.34, 0.27, 0.035), sm.b), mossy.mul(0.85).mul(joint)),
     // Overnight damp: smooth faces glint, moss does not.
     roughness: mix(mix(0.62, 0.9, sm.r.mul(0.5).add(soot.mul(0.5))), 0.96, mossy),
     normal: relief(map('slate_n', sst), sst, mix(0.5, 1.2, mossy)),
@@ -213,7 +213,7 @@ export function makeMaterials(maps: Textures): Materials {
   const cushion = map('crumb_m', positionGeometry.xz.add(positionGeometry.y).mul(0.9).add(own));
   const mossMat = std({
     color: mix(vec3(0.075, 0.095, 0.012), vec3(0.36, 0.33, 0.045), cushion.r.mul(0.7).add(tint.x.mul(0.45)).sub(0.12)).mul(mix(0.8, 1.2, own)),
-    roughness: float(1), normal: relief(map('crumb_n', positionGeometry.xz.add(positionGeometry.y).mul(0.9).add(own)), positionGeometry.xz, float(1.6)), ao: tint.x.mul(0.6).add(0.4),
+    roughness: float(1), normal: relief(map('crumb_n', positionGeometry.xz.add(positionGeometry.y).mul(0.9).add(own)), positionGeometry.xz.add(positionGeometry.y.mul(vec2(0.7, 0.4))), float(0.9)), ao: tint.x.mul(0.6).add(0.4),
   });
   void pow; void sin; void time;
 

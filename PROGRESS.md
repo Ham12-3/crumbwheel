@@ -1,10 +1,10 @@
 # Progress
 
 ## Now
-**M1 Feel is built and waiting for a person to play it.** No art has been started.
+**M2 Beauty corner is built and waiting for a person to look at it and ride it.** M1's riding numbers are locked (`tests/locked.test.ts`).
 
 ## Next
-M2 Beauty corner, but only once M1 is fun and its numbers are locked.
+M3, but only once the look of this corner is approved. It sets the bar for everything else.
 
 ## Run it
 | Command | What it does |
@@ -12,13 +12,18 @@ M2 Beauty corner, but only once M1 is fun and its numbers are locked.
 | `npm run dev` | Play at http://localhost:5173 |
 | `npm run dev:phone` | The same, also open to phones on your Wi-Fi |
 | `npm test` | Simulation tests |
+| `node tools/look.ts <folder> 1280x720 corner overlook` | Quick pictures of any fixed view |
+| `node tools/compare.ts <round>` | Our pictures beside the reference photos |
+| `node tools/budget.ts` | Draw calls and triangles in view |
+| `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `textures.py`) |
+| `node tools/pack.ts` | Compresses models and textures into `public/` |
 | `npm run bot` | 20 bot runs of the test track |
 | `node tools/playcheck.ts` | Real key, touch and gamepad events in Chrome (needs `npm run dev`) |
 | `node tools/capture.ts m1` | Saves every fixed view and motion strip to `evidence/m1` |
 | `node tools/perf.ts` | Frame times for a whole level |
 | `node tools/clumsy.ts` | A key-masher, to check falls are always shown first |
 
-Page options: `?track=surfaces`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
+Page options: `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
 
 ## Decisions
 Agreed changes to the spec:
@@ -35,7 +40,24 @@ Chosen while building:
 - Spin fades in the air (`hop.airDamping`), but lean carries through. Without this the mouse could topple mid-hop with no way to save it.
 - The bot allows for its own 0.2 s delay when it steers, as people do.
 
+Chosen for M2:
+- Everything seen is made by our own scripts: Blender Python for models and textures, shaders for the rest. Nothing was downloaded.
+- One unit is about 5 cm of the real world, so bricks and slates are huge beside the mouse.
+- Waffle pockets are drawn 0.21 deep, but the ride still feels the locked 0.08. A round rim cannot reach the bottom.
+- Fur is 20 thin shells on High. Lower settings use fewer.
+- Only the far distance blurs. The track stays sharp for 34 m.
+- The graphics card builds every material before the ride starts. Without this the first frames froze for up to 250 ms.
+- The page opens on the beauty corner.
+
+## M2 measurements
+- Mac mini, Apple M6, Chrome without a window: 60 fps, worst 1% 16.8 ms, at 2560x1440 on High with no resolution scaling. Also 60 fps on WebGL 2 at 1080p and on Low at 1080p. Frames were capped at 60, so spare speed is unknown. See `evidence/m2/perf.txt`.
+- In view: up to 107 draw calls and 1.45 million triangles (limits 300 and 1.5 million). Shadow and shade passes bring the total to 4.4 million.
+- Whole build: 20.1 MB (limit 25 MB).
+- Bot: 20 of 20 on the corner and 20 of 20 on the M1 track, no falls.
+
 ## Known limits
+- Triangles in view are only 4% under the limit, so M3 needs simpler versions of distant things.
+- Remaining differences from the photos are listed in `art/COMPARISONS.md`.
 - In key-mashing tests about 0.4% of `classic` falls give less than 0.5 s of warning. The shortest is 0.40 s.
 - S-bends of radius 6 at 6 to 7 m/s and radius 8 at 7 m/s are left out of the 1.1 m test. They sit at or past the tightest turn possible.
 - The gap looks like a thin line until about 5 m away.

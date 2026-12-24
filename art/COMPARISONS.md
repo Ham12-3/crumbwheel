@@ -26,3 +26,29 @@ Changed: warmer, lighter coat; ears darker at the root and glowing less; sugar a
 - **Biscuit**: close now. The photo's rim is a softer roll, and its shapes are plumper.
 - **Rooftops**: slates read as beige in the sun, not blue-grey; thin yellow lines of moss up their sides; the feather was floating above the roof.
 - **Fog**: close now. Softer and brighter than round 2, with ragged edges on the chimneys.
+
+Changed: strands laid flatter; tail dark on top; toasted waffle sides; bluer slates; feather settled on the ridge; fewer dark crumbs; nearer terraces with windows; triangles in view cut to 1.45 million.
+
+## Round 4
+- **Mouse**: from behind the coat still looks stippled; tail patchy and too pink in the sun; brown eyelid shows when the eye is open.
+- **Waffle**: pocket walls look streaky, almost furry (the texture ran down them at a slant); sides lose their browning to too much glow.
+- **Biscuit**: good match for shape; no new faults.
+- **Rooftops**: thin yellow moss lines up the sides of slates; a moss cushion sometimes flashes green.
+- **Fog**: good match; no new faults.
+
+Changed: softer coat contrast, so strands blend; greyer tail and ears; thinner whiskers; pocket walls mapped straight; less glow in the sides, so the toasting shows; stray bright pixels can no longer flare.
+
+## Round 5 (mouse, waffle and rooftops)
+- **Mouse**: ears not quite touching the head; the resting eyelid covers half the eye; tail still carries hard shadow patches where low sun passes between the legs (real shadows, kept).
+- **Waffle**: good match. The photo is more broken and uneven at the edge.
+- **Rooftops**: moss lines were growing in the shaded gap between slates.
+
+Changed: ears seated lower and closer; eyelid hidden until a blink; gaps between slates stay dark.
+
+## Round 6 (mouse and rooftops): where it stands
+What still differs from the photos:
+- **Mouse**: fur is finer and more even than a real ruffled coat, and looks slightly stippled close up.
+- **Biscuit**: the photo's shapes are plumper.
+- **Waffle**: the photo's edges are more broken.
+- **Rooftops**: thin moss lines remain up some slate sides; chimney pots show flat facets at the base close up; moss cushions look leaf-like.
+- **Fog**: a far wet roof glints through it when facing the sun.

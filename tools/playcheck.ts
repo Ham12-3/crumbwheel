@@ -11,7 +11,7 @@ const key = (p: Page, type: 'keyDown' | 'keyUp', code: string): Promise<unknown>
 const rider = <T = number>(p: Page, field: string): Promise<T> => p.js<T>(`crumbwheel.run.rider.${field}`);
 
 async function keyboard(p: Page, flag: string): Promise<void> {
-  await p.open(`/?${flag}`, 1280, 720);
+  await p.open(`/?track=m1&${flag}`, 1280, 720);
   const label = flag ? 'WebGL' : 'WebGPU';
   const backend = await p.js<string>('crumbwheel.renderer.backend.constructor.name');
   check(`${label}: right renderer`, backend === (flag ? 'WebGLBackend' : 'WebGPUBackend'), backend);
@@ -59,7 +59,7 @@ await Promise.all([
     }),
   ),
   withChrome(async (p) => {
-    await p.open('/?touch', 844, 390, true);
+    await p.open('/?track=m1&touch', 844, 390, true);
     const touch = (type: string, points: { x: number; y: number; id: number }[]): Promise<unknown> => p.send('Input.dispatchTouchEvent', { type, touchPoints: points });
     await touch('touchStart', [{ x: 150, y: 250, id: 1 }]);
     await touch('touchMove', [{ x: 200, y: 250, id: 1 }]);
@@ -71,7 +71,7 @@ await Promise.all([
     check('touch: tapping the right side hops while the thumb is down', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
     await touch('touchEnd', []);
 
-    await p.open('/?pad', 1280, 720);
+    await p.open('/?track=m1&pad', 1280, 720);
     await p.js('window.pad = { connected: true, axes: [-0.8, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]');
     await wait(300);
     const padLean = await rider(p, 'phi');
@@ -80,7 +80,7 @@ await Promise.all([
     await wait(120);
     check('gamepad (simulated): A hops', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
 
-    await p.open('/?panel', 1280, 720);
+    await p.open('/?track=m1&panel', 1280, 720);
     await key(p, 'keyDown', 'Backquote');
     await wait(100);
     check('backtick opens the debug panel', !(await p.js<boolean>('document.querySelector("#debug").hidden')), 'open');

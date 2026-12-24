@@ -87,8 +87,9 @@ function slab(track: Track, from: number, to: number, seed: number): THREE.Buffe
       position.push(q.x + x, q.y - down, q.z + z);
       color.push(h, Math.max(pale, 0.35 * smoothstep(0.34, 0.16, edge)), clamp(baked + (cell - 0.5) * 0.34, 0, 1));
       // Pocket walls use up texture too, or it would smear down them.
-      const deep = y < 0 ? down : 0;
-      st.push(s + (drop > 0.05 ? drop : 0) + deep, e + walked + deep);
+      // Each axis counts only its own walls. Sharing the depth between both ran the texture down at a slant.
+      const wall = (u: number): number => (y < 0 ? DEPTH * (1 - ridgeAt(u)) : 0);
+      st.push(s + (drop > 0.05 ? drop : 0) + wall(s), e + walked + wall(e));
     }
   }
   const index: number[] = [];

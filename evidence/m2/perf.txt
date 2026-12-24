@@ -1,0 +1,7 @@
+Apple M6, headless Chrome with GPU
+High, WebGPU 2560x1440, corner, full size: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 2.7 ms; 324 draws, 3800k triangles; 602 frames at 2560px wide; falls 0
+High, WebGL 2 1920x1080, corner: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 3.9 ms; 362 draws, 4078k triangles; 480 frames at 1920px wide; falls 0
+Low settings, WebGPU 1920x1080, corner: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 2.8 ms; 225 draws, 2548k triangles; 480 frames at 1920px wide; falls 0
+corner 107 draws, 1446k triangles in view; 419 draws, 4365k triangles over all passes
+cornerBend 94 draws, 1404k triangles in view; 392 draws, 4303k triangles over all passes
+overlook 92 draws, 1392k triangles in view; 390 draws, 4279k triangles over all passes
