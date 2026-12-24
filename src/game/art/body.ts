@@ -11,7 +11,7 @@ import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 
 const {
-  vec2, vec3, float, mix, smoothstep, texture, positionGeometry, normalGeometry, positionLocal, normalLocal, normalView, positionViewDirection, cameraViewMatrix, attribute, uv, instanceIndex, varying, floor, fract,
+  abs, vec2, vec3, float, mix, smoothstep, texture, positionGeometry, normalGeometry, positionLocal, normalLocal, normalView, positionViewDirection, cameraViewMatrix, attribute, uv, instanceIndex, varying, floor, fract,
   hash, max, dot, normalize, pow, sin, vec4, uniform, clamp,
 } = T;
 
@@ -25,7 +25,11 @@ export const REST = {
   })),
 };
 export const TAIL_POINTS = 10;
-const FUR = 0.062;
+const FUR = 0.068;
+/** Hairs per unit of skin. */
+const HAIRS = 180;
+/** How far a hair lies over, compared with its length. */
+const LAY = 1.15;
 
 export interface MouseArt {
   coat: THREE.BufferGeometry; shells: THREE.InstancedBufferGeometry; bones: string[];
@@ -64,32 +68,56 @@ export function makeMouseArt(assets: Assets, look: Materials, q: Quality): Mouse
   // Each tuft leans its own way, as real fur does once it has been slept in.
   const lean = texture(maps.fog, vec2(place.y.mul(1.9).add(place.x), place.z.mul(1.9)).add(0.31));
   const comb = mix(vec3(-0.3, -1, 0), vec3(-1, 0.05, 0), headward).add(vec3(lean.r.sub(0.5).mul(1.2), 0, lean.g.sub(0.5).mul(3.2))).add(sway);
-  const lay = comb.sub(normalLocal.mul(dot(comb, normalLocal)));
+  const loose = comb.sub(normalLocal.mul(dot(comb, normalLocal)));
+  const lay = loose.div(max(loose.length(), 1));
   const fur = new THREE.MeshStandardNodeMaterial({ roughness: 0.78 });
-  fur.positionNode = positionLocal.add(normalLocal.mul(long.mul(lift).mul(float(1).sub(lift.mul(0.42))))).add(lay.mul(long.mul(pow(lift, 1.35)).mul(1.3)));
+  fur.positionNode = positionLocal.add(normalLocal.mul(long.mul(lift).mul(float(1).sub(lift.mul(0.42))))).add(lay.mul(long.mul(pow(lift, 1.35)).mul(LAY)));
+  const nr = normalize(varying(normalGeometry));
+  // A real coat parts into tufts. Hairs in one tuft draw together towards their tips, which opens a dark gap to the next.
+  const roam = texture(maps.fog, vec2(place.z.mul(1.7).add(place.x), place.y.mul(1.7).sub(place.x)).add(0.17));
+  const TUFTS = vec3(17, 8, 17);
+  const wander = vec3(roam.r, roam.g, roam.r.add(roam.g).mul(0.5)).sub(0.5).mul(2.6);
+  const tuftAt = place.mul(TUFTS).add(wander);
+  const tuftCell = floor(tuftAt);
+  const tuftId = tuftCell.x.add(tuftCell.y.mul(61)).add(tuftCell.z.mul(61 * 67)).add(50000);
+  const h1 = hash(tuftId);
+  const h2 = hash(tuftId.add(3571));
+  const away = tuftAt.sub(tuftCell.add(vec3(h1, h2, fract(h1.mul(31.7))).mul(0.4).add(0.3))).div(TUFTS);
+  const pinch = level.mul(level).mul(h2.mul(0.22).add(0.2));
+  const root = place.add(away.sub(nr.mul(dot(away, nr))).mul(pinch.div(pinch.oneMinus())));
+  const strayed = floor(root.mul(TUFTS).add(wander)).sub(tuftCell).abs();
+  const together = strayed.x.add(strayed.y).add(strayed.z).lessThan(0.5);
   // Turned and gently bent, so the hairs never line up in rows.
-  const bent = place.add(sin(place.yzx.mul(31)).mul(0.006)).add(sin(place.zxy.mul(83).add(1.7)).mul(0.0022));
-  const grid = vec3(dot(bent, vec3(0.74, 0.52, -0.43)), dot(bent, vec3(-0.27, 0.81, 0.52)), dot(bent, vec3(0.62, -0.27, 0.74))).mul(165);
+  const bent = root.add(sin(root.yzx.mul(37)).mul(0.0045)).add(sin(root.zxy.mul(101).add(1.7)).mul(0.0032));
+  const turn = (v: Node): Node => vec3(dot(v, vec3(0.74, 0.52, -0.43)), dot(v, vec3(-0.27, 0.81, 0.52)), dot(v, vec3(0.62, -0.27, 0.74)));
+  const grid = turn(bent).mul(HAIRS);
   const cell = floor(grid);
-  const id = cell.x.add(cell.y.mul(157)).add(cell.z.mul(113 * 157)).add(70000);
+  // The hash takes whole numbers from 0 up: below that, every hair would get the same length and tone. 4e6 keeps them all above.
+  const id = cell.x.add(cell.y.mul(157)).add(cell.z.mul(113 * 157)).add(4e6);
   const r1 = hash(id);
   const r2 = hash(id.add(9173));
-  const centre = vec3(r1, r2, fract(r1.mul(57.3))).sub(0.5).mul(0.5).add(0.5);
+  const centre = vec3(r1, r2, fract(r1.mul(57.3))).sub(0.5).mul(0.78).add(0.5);
   // Measured across the skin only, so every cell the skin crosses grows one whole hair.
-  const nr = normalize(varying(normalGeometry));
-  const turned = vec3(dot(nr, vec3(0.74, 0.52, -0.43)), dot(nr, vec3(-0.27, 0.81, 0.52)), dot(nr, vec3(0.62, -0.27, 0.74)));
+  const turned = turn(nr);
   const off = fract(grid).sub(centre);
-  const apart = off.sub(turned.mul(dot(off, turned))).length();
+  const flat = off.sub(turned.mul(dot(off, turned)));
+  // Each shell shifts a hair along its lie by more than the hair is thick. Drawn as dots, that looks stippled;
+  // stretched to cover one step, the same hair is an unbroken stroke.
+  const lie = normalize(turn(varying(lay)));
+  const step = (FUR * LAY * 1.35 * HAIRS * 0.55) / q.shells;
+  // Along its lie a hair fills the whole cell; only sideways does it sit off centre.
+  const down = dot(fract(grid).sub(0.5), lie);
+  const apart = flat.sub(lie.mul(dot(flat, lie))).add(lie.mul(max(abs(down).sub(max(step, 0.5)), 0))).length();
   // Hairs gather in little tufts, longer in the middle.
   const tuft = texture(maps.crumb_m, vec2(place.y.add(place.x.mul(0.4)), place.z.add(place.x.mul(0.6))).mul(1.7)).b;
   const clump = texture(maps.crumb_m, vec2(place.z.add(place.x.mul(0.3)), place.y.sub(place.x.mul(0.5))).mul(0.62)).b;
-  const reach = clamp(r2.mul(0.45).add(0.12).add(tuft.mul(0.42)).add(clump.sub(0.5).mul(0.75)), 0.2, 1);
-  const thick = mix(0.5, 0.1, pow(level.div(reach), 1.2));
-  fur.maskNode = level.lessThan(reach).and(apart.lessThan(thick)).and(tint.a.greaterThan(0.03));
+  const reach = clamp(r2.mul(0.58).add(0.09).add(tuft.mul(0.42)).add(clump.sub(0.5).mul(0.4)).add(h1.sub(0.5).mul(0.4)), 0.2, 1);
+  const thick = mix(0.4, 0.1, pow(level.div(reach), 1.2));
+  fur.maskNode = together.and(level.lessThan(reach)).and(apart.lessThan(thick)).and(tint.a.greaterThan(0.03));
   const tip = level.div(reach);
   // Agouti hair: dark at the root, ochre band, then a few dark guard tips.
   const guard = smoothstep(0.93, 0.95, r1).mul(smoothstep(0.55, 0.95, tip)).mul(smoothstep(0.75, 0.45, tint.r));
-  const hair = tint.rgb.mul(mix(0.56, 1.12, smoothstep(0.05, 0.9, tip))).mul(r1.mul(0.24).add(0.9)).mul(mix(0.78, 1.25, clump));
+  const hair = tint.rgb.mul(mix(0.56, 1.12, smoothstep(0.05, 0.9, tip))).mul(r1.mul(0.42).add(0.8)).mul(mix(0.86, 1.15, clump)).mul(mix(0.8, 1.18, h2));
   fur.colorNode = mix(hair, vec3(0.035, 0.025, 0.02), guard.mul(0.85));
   fur.aoNode = mix(0.66, 1, tip);
   fur.emissiveNode = tint.rgb.mul(0.7).add(0.12).mul(sunlight).mul(rim).mul(behind).mul(tip.mul(tip)).mul(2.6);

@@ -4,6 +4,7 @@ import { wait, withChrome } from './chrome.ts';
 
 const jobs = [
   { name: 'High, WebGPU 2560x1440, corner, full size', path: '/?quality=high&fixed&bot=1', size: [2560, 1440], seconds: 0, flags: [] },
+  { name: 'Uncapped High, WebGPU 2560x1440, corner', path: '/?quality=high&fixed&bot=2', size: [2560, 1440], seconds: 8, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] },
   { name: 'High, WebGL 2 1920x1080, corner', path: '/?quality=high&fixed&webgl&bot=1', size: [1920, 1080], seconds: 8, flags: [] },
   { name: 'Low settings, WebGPU 1920x1080, corner', path: '/?quality=low&fixed&bot=1', size: [1920, 1080], seconds: 8, flags: [] },
 ] as const;

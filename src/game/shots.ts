@@ -45,6 +45,10 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
   fog: (k) => (rideFrom(k, 24, 0.3), portrait(k, [0, 3, -3], [40, -9, -42], 46)),
   slates: (k) => (rideFrom(k, 12, 0.3), portrait(k, [2, 2.5, -2.5], [9, -5, -7], 44)),
   lantern: (k) => (rideFrom(k, 12.5, 0.8), portrait(k, [1.2, 2.1, 0.3], [-1.6, 1.75, -1.9], 46)),
+  // Close-ups of things that are easy to get wrong.
+  furClose: (k) => (rideFrom(k, 9, 1), portrait(k, [-1.15, 1.75, 0.75], [0, 1.4, 0], 34)),
+  potBase: (k) => (rideFrom(k, 12, 0.3), portrait(k, [3, 4.5, 1], [16, 0.5, 13], 34)),
+  mossClose: (k) => (rideFrom(k, 14, 1), portrait(k, [0.5, 2.4, 1.2], [4, -2.6, 5.5], 40)),
   // The grey M1 track.
   start: (k) => rideFrom(k, 3, 0.6),
   bend: (k) => rideFrom(k, mark(k, 'sBend', -6), 2.4),

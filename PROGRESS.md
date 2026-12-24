@@ -1,7 +1,7 @@
 # Progress
 
 ## Now
-**M2 Beauty corner is built and waiting for a person to look at it and ride it.** M1's riding numbers are locked (`tests/locked.test.ts`).
+**M2 Beauty corner is built, its three weakest points (fur, chimney pots, moss) are fixed, and it is waiting for a person to look at it and ride it.** M1's riding numbers are locked (`tests/locked.test.ts`).
 
 ## Next
 M3, but only once the look of this corner is approved. It sets the bar for everything else.
@@ -45,18 +45,19 @@ Chosen for M2:
 - One unit is about 5 cm of the real world, so bricks and slates are huge beside the mouse.
 - Waffle pockets are drawn 0.21 deep, but the ride still feels the locked 0.08. A round rim cannot reach the bottom.
 - Fur is 20 thin shells on High. Lower settings use fewer.
+- Numbers given to the shader `hash()` must never be negative: it turns them all into 0. That bug gave half the mouse identical hairs.
 - Only the far distance blurs. The track stays sharp for 34 m.
 - The graphics card builds every material before the ride starts. Without this the first frames froze for up to 250 ms.
 - The page opens on the beauty corner.
 
 ## M2 measurements
-- Mac mini, Apple M6, Chrome without a window: 60 fps, worst 1% 16.8 ms, at 2560x1440 on High with no resolution scaling. Also 60 fps on WebGL 2 at 1080p and on Low at 1080p. Frames were capped at 60, so spare speed is unknown. See `evidence/m2/perf.txt`.
-- In view: up to 107 draw calls and 1.45 million triangles (limits 300 and 1.5 million). Shadow and shade passes bring the total to 4.4 million.
-- Whole build: 20.1 MB (limit 25 MB).
+- Mac mini, Apple M6, Chrome without a window: 60 fps, worst 1% 16.8 ms, at 2560x1440 on High with no resolution scaling. Also 60 fps on WebGL 2 at 1080p and on Low at 1080p. Chrome caps those runs at 60. With the cap off, High at 2560x1440 averages 135 fps, worst 1% 15.8 ms. See `evidence/m2/perf.txt`.
+- In view: up to 108 draw calls and 1.45 million triangles (limits 300 and 1.5 million). Shadow and shade passes bring the total to 4.4 million.
+- Whole build: 20.3 MB (limit 25 MB). `du` shows more because it counts disk blocks.
 - Bot: 20 of 20 on the corner and 20 of 20 on the M1 track, no falls.
 
 ## Known limits
-- Triangles in view are only 4% under the limit, so M3 needs simpler versions of distant things.
+- Triangles in view are only 3% under the limit, so M3 needs simpler versions of distant things.
 - Remaining differences from the photos are listed in `art/COMPARISONS.md`.
 - In key-mashing tests about 0.4% of `classic` falls give less than 0.5 s of warning. The shortest is 0.40 s.
 - S-bends of radius 6 at 6 to 7 m/s and radius 8 at 7 m/s are left out of the 1.1 m test. They sit at or past the tightest turn possible.

@@ -8,6 +8,7 @@ const SUBJECTS: Record<string, [shot: string, ref: string][]> = {
   waffle: [['waffle', '07'], ['waffleEdge', '06']],
   rooftops: [['roofs', '08'], ['slates', '12']],
   fog: [['fog', '11'], ['corner', '10']],
+  close: [['furClose', '04'], ['mossClose', '12'], ['potBase', '08']],
 };
 const [round = '1', ...only] = process.argv.slice(2);
 const refs = readdirSync('refs');

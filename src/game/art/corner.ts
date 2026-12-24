@@ -60,9 +60,10 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
   const slates: THREE.Matrix4[][] = Array.from({ length: 12 }, () => []);
   const WIDE = 5.62;
   const GAUGE = 4.35;
+  const SLATE = 9.8;
   const x0 = -24;
   const x1 = 96;
-  const mosses: THREE.Matrix4[][] = [[], [], []];
+  const mosses: THREE.Matrix4[][] = [[], [], [], []];
   for (const side of [-1, 1]) for (let row = 0; row * GAUGE < EAVES; row++) for (let c = 0; ; c++) {
     const x = x0 + (c + (row % 2) * 0.5) * WIDE;
     if (x > x1) break;
@@ -80,13 +81,14 @@ export function buildCorner(track: Track, assets: Assets, mats: Materials, stage
     // Slates past the end of the view, or below the fog, are never seen.
     if (y < -38) continue;
     slates[Math.floor(rng() * 6) + (close ? 0 : 6)]!.push(m);
-    if (stage.detail && close && rng() < 0.8) {
-      const n = 1 + Math.floor(rng() * 5);
+    if (stage.detail && close && row > 0 && rng() < 0.72) {
+      // Moss grows where water lingers: along the lower lip, most of all at the corners.
+      const n = 1 + Math.floor(rng() * 2.6);
       for (let i = 0; i < n; i++) {
-        const along = GAUGE + span(-0.5, 0.35);
-        const p = new THREE.Vector3(along, 0.16, (rng() < 0.6 ? Math.sign(rng() - 0.5) * 2.6 : span(-2.4, 2.4))).applyMatrix4(m);
-        const size = span(0.07, 0.24) * (rng() < 0.12 ? 1.7 : 1);
-        mosses[Math.floor(rng() * 3)]!.push(at(p.x, p.y, p.z, [side * PITCH, span(0, 6), 0], [size * 1.35, size * 0.75, size]));
+        const wide = span(0.22, 0.6) * (rng() < 0.15 ? 1.7 : 1);
+        const across = rng() < 0.6 ? Math.sign(rng() - 0.5) * (2.6 - wide * 0.8) : span(-2, 2);
+        const spot = at(SLATE - span(0.35, 0.6), 0.16, across, [0, span(-0.12, 0.12), -0.1], [span(0.28, 0.5), span(0.09, 0.16), wide]);
+        mosses[Math.floor(rng() * 4)]!.push(m.clone().multiply(spot));
       }
     }
   }

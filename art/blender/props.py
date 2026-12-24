@@ -123,10 +123,11 @@ n = 26
 g = np.array([[x, 0, z] for x in np.linspace(-1, 1, 11) for z in np.linspace(-1, 1, n)])
 hgt = top + 0.1 + 1.5 * (1 - np.abs(g[:, 0]) ** 2.5) * (1 - np.abs(g[:, 2]) ** 9) + 0.28 * fbm3(g * np.array([3, 1, 12]), 3, 2)
 b.add(np.stack([g[:, 0] * (hx - .1), hgt, g[:, 2] * (hz - .1)], 1), [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(10) for j in range(n - 1)], 'mortar')
-def pot(b, at, h, r, crown, seed, seg=40, col=(1, 1, 1)):
-    p = [(r * 1.10, 0), (r * 1.10, 0.9), (r * 0.98, 1.3), (r * 0.93, h * 0.45), (r * 0.84, h - 2.2), (r * 0.98, h - 1.9), (r * 1.02, h - 1.4), (r * 0.90, h - 1.0), (r * 0.92, h - 0.2), (r * 0.88, h), (r * 0.74, h - 0.05), (r * 0.70, h - 1.5), (r * 0.70, h - 7)]
+def pot(b, at, h, r, crown, seed, seg=72, col=(1, 1, 1)):
+    # The foot is a soft roll that eases into the wall, as thrown clay does.
+    p = [(r * 1.10, 0), (r * 1.125, 0.35), (r * 1.115, 0.75), (r * 1.07, 1.1), (r * 1.02, 1.45), (r * 0.99, 2.0), (r * 0.965, 3.2), (r * 0.93, h * 0.45), (r * 0.84, h - 2.2), (r * 0.98, h - 1.9), (r * 1.02, h - 1.4), (r * 0.90, h - 1.0), (r * 0.92, h - 0.2), (r * 0.88, h), (r * 0.74, h - 0.05), (r * 0.70, h - 1.5), (r * 0.70, h - 7)]
     if crown: p = [(q[0] * (1.10 if q[1] > h - 2.3 else 1), q[1]) for q in p]
-    b.lathe(p, seg, 'pot', col, at=at, wobble=0.012, seed=seed)
+    b.lathe(p, seg, 'pot', col, at=at, wobble=0.012, seed=seed, wrap=2)
     b.lathe([(r * 0.71, h - 6), (0.0, h - 6)], 20, 'soot', at=at)
 for i, z in enumerate((-13.2, -6.7, 0.2, 6.6, 13.1)):
     pot(b, (rng.normal(0, .25), top + 0.7, z), [15.5, 13.2, 17.5, 13.4, 15.2][i], [2.55, 2.6, 2.4, 2.65, 2.5][i], i == 2, i, col=(0.75 + 0.3 * rng.random(), rng.random(), 1))
@@ -189,7 +190,26 @@ def blob(name, mat, sub, seed, amp, freq, squash=(1, 1, 1), uv=None, flat=None):
     if flat is not None: v[:, 1] = np.maximum(v[:, 1], flat)
     ob = mesh_object(name, v, f, (mat,), colors=np.stack([np.clip(0.5 + 0.5 * n1 + 0.3 * n2, 0, 1)] * 3, 1), uv_scale=uv)
     fix_normals(ob); out.append(ob)
-for k in range(3): blob(f'moss{k}', 'moss', 3, 30 + k, 0.42, 1.9, (1, 0.55, 0.8), None, -0.2)
+# A moss cushion is a run of low domes grown together. It fills -1..1 across the roof (z) and down it (x), and is 1 high.
+for k in range(4):
+    r2 = np.random.default_rng(70 + k)
+    nx, nz = 13, 34
+    g = np.array([[i / (nx - 1) * 2 - 1, j / (nz - 1) * 2 - 1] for i in range(nx) for j in range(nz)])
+    hgt = np.zeros(len(g))
+    for q in range(9):
+        cx, cz = r2.uniform(-0.55, 0.15), np.clip(-0.8 + q * 0.2 + r2.normal(0, 0.07), -0.8, 0.8)
+        rx, rz = r2.uniform(0.55, 0.85), r2.uniform(0.24, 0.42)
+        d = ((g[:, 0] - cx) / rx) ** 2 + ((g[:, 1] - cz) / rz) ** 2
+        dome = r2.uniform(0.62, 0.9) * (1 - 0.6 * cz * cz) * np.sqrt(np.clip(1 - d, 0, 1))
+        hgt = np.sqrt(hgt ** 2 + 0.35 * hgt * dome + dome ** 2) if q else dome
+    hgt = np.clip(hgt, 0, 1.15)
+    v = np.stack([g[:, 0], hgt, g[:, 1]], 1)
+    # The skirt goes below the slate, so the outline is where dome meets stone and never the edge of the mesh.
+    v[:, 1] += 0.04 * fbm3(np.stack([g[:, 0] * 2, hgt, g[:, 1] * 6], 1), 2, 70 + k) - 0.22
+    f = [(i * nz + j, i * nz + j + 1, (i + 1) * nz + j + 1, (i + 1) * nz + j) for i in range(nx - 1) for j in range(nz - 1)]
+    f = [q for q in f if max(hgt[list(q)]) > 0]
+    ob = mesh_object(f'moss{k}', v, f, ('moss',), colors=np.stack([np.clip(hgt, 0, 1)] * 3, 1), uv_scale=1)
+    fix_normals(ob); out.append(ob)
 for k in range(4): blob(f'crumb{k}', 'crumbs', 2, 50 + k, 0.40, 1.5 + 0.3 * k, (1, 0.72, 0.85), 1.5)
 
 # ---- Far terrace: one house, 100 wide (z) by 120 deep (x), ridge at y = 0.

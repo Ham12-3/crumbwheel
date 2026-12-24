@@ -43,7 +43,7 @@ def fbm3(p, octaves=4, seed=0):
         amp *= 0.5
     return out / total
 
-def mesh_object(name, verts, faces, mats=('plain',), face_mat=None, colors=None, uv_scale=None, uvs=None, smooth=True):
+def mesh_object(name, verts, faces, mats=('plain',), face_mat=None, colors=None, uv_scale=None, uvs=None, smooth=True, face_uvs=None):
     """uv_scale: box projection, so one texture repeat covers uv_scale metres."""
     me = bpy.data.meshes.new(name)
     verts = np.asarray(verts, dtype=float)
@@ -76,6 +76,10 @@ def mesh_object(name, verts, faces, mats=('plain',), face_mat=None, colors=None,
             # Upright faces keep v pointing up, so courses and drips run the right way.
             u, v = {0: (q[:, 2], q[:, 1]), 1: (q[:, 0], q[:, 2]), 2: (q[:, 0], q[:, 1])}[axis]
             uv[idx, 0], uv[idx, 1] = u / uv_scale, v / uv_scale
+            own = face_uvs[p.index] if face_uvs else None
+            if own:
+                assert list(p.vertices) == list(faces[p.index]), 'face order changed'
+                uv[idx] = own
         layer.data.foreach_set('uv', uv.ravel())
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
@@ -84,9 +88,9 @@ def mesh_object(name, verts, faces, mats=('plain',), face_mat=None, colors=None,
 class Builder:
     """Collects shapes into one mesh."""
     def __init__(self):
-        self.v, self.f, self.m, self.c, self.mats = [], [], [], [], []
+        self.v, self.f, self.m, self.c, self.mats, self.u = [], [], [], [], [], []
         self.n = 0
-    def add(self, verts, faces, mat='plain', color=(1, 1, 1)):
+    def add(self, verts, faces, mat='plain', color=(1, 1, 1), face_uvs=None):
         if mat not in self.mats:
             self.mats.append(mat)
         verts = np.asarray(verts, dtype=float)
@@ -96,6 +100,7 @@ class Builder:
         for f in faces:
             self.f.append([i + self.n for i in f])
             self.m.append(self.mats.index(mat))
+        self.u += face_uvs or [None] * len(faces)
         self.n += len(verts)
     def box(self, lo, hi, mat='plain', color=(1, 1, 1), bevel=0, turn=None, jitter=0, rng=None):
         lo, hi = np.array(lo, float), np.array(hi, float)
@@ -111,21 +116,24 @@ class Builder:
         if turn is not None:
             v = v @ np.asarray(turn).T
         self.add(v + c, f, mat, color)
-    def lathe(self, profile, seg=24, mat='plain', color=(1, 1, 1), at=(0, 0, 0), wobble=0, seed=0, closed=False):
-        """profile: list of (radius, height)."""
+    def lathe(self, profile, seg=24, mat='plain', color=(1, 1, 1), at=(0, 0, 0), wobble=0, seed=0, closed=False, wrap=0):
+        """profile: list of (radius, height). wrap: whole texture repeats round the shape, so nothing shows where they meet."""
         p = np.asarray(profile, float)
         a = np.arange(seg) / seg * 2 * math.pi
         v = np.array([[r * math.cos(t), y, r * math.sin(t)] for r, y in p for t in a])
         if wobble:
             v[:, [0, 2]] *= 1 + wobble * noise3(v * 0.5 / max(1e-6, p[:, 0].max()) * 3, seed)[:, None]
-        f = []
+        f, st = [], []
         rows = len(p)
+        tall = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]) / (2 * math.pi * p[0, 0]) * wrap
         for i in range(rows if closed else rows - 1):
             for j in range(seg):
                 k = (j + 1) % seg
                 n = (i + 1) % rows
                 f.append((i * seg + j, n * seg + j, n * seg + k, i * seg + k))
-        self.add(v + np.array(at), f, mat, color)
+                a0, a1 = j / seg * wrap, (j + 1) / seg * wrap
+                st.append([(a0, tall[i]), (a0, tall[n]), (a1, tall[n]), (a1, tall[i])])
+        self.add(v + np.array(at), f, mat, color, st if wrap else None)
     def tube(self, points, radius, seg=8, mat='plain', color=(1, 1, 1)):
         pts = np.asarray(points, float)
         rad = np.broadcast_to(np.asarray(radius, float), (len(pts),))
@@ -145,7 +153,7 @@ class Builder:
         f.append(tuple((len(pts) - 1) * seg + j for j in range(seg)))
         self.add(v, f, mat, color)
     def object(self, name, uv_scale=None, smooth=True):
-        ob = mesh_object(name, np.concatenate(self.v), self.f, self.mats, self.m, np.concatenate(self.c), uv_scale, smooth=smooth)
+        ob = mesh_object(name, np.concatenate(self.v), self.f, self.mats, self.m, np.concatenate(self.c), uv_scale, smooth=smooth, face_uvs=self.u)
         fix_normals(ob)
         return ob
 

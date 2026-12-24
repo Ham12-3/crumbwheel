@@ -5,7 +5,7 @@ import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 
 const {
-  Fn, vec2, vec3, float, mix, smoothstep, texture, positionWorld, positionView, positionGeometry, normalView, normalWorld, normalGeometry, attribute, uv, dFdx, dFdy, cross, dot, max, min, inverseSqrt, normalize,
+  Fn, vec2, vec3, float, mix, smoothstep, texture, positionWorld, cameraViewMatrix, vec4, positionView, positionViewDirection, positionGeometry, normalView, normalWorld, normalGeometry, attribute, uv, dFdx, dFdy, cross, dot, max, min, inverseSqrt, normalize,
   sqrt, clamp, hash, instanceIndex, abs, atan, fract, floor, pow, uniform, interleavedGradientNoise, screenCoordinate, varying, sin, time,
 } = T;
 
@@ -110,16 +110,21 @@ export function makeMaterials(maps: Textures): Materials {
   const sm = map('slate_m', sst);
   const soot = map('fog', positionWorld.xz.mul(0.021)).r;
   const mossAt = map('fog', positionWorld.xz.mul(0.05).add(positionWorld.y.mul(0.03))).g;
-  const mossy = smoothstep(0.7, 0.86, mossAt.mul(0.72).add(smoothstep(8.6, 10, positionGeometry.x).mul(0.34)).add(sm.g.oneMinus().mul(0.16))).mul(max(smoothstep(0.02, 0.2, tint.y), smoothstep(8.8, 9.6, positionGeometry.x))).mul(smoothstep(0.55, 0.25, abs(normalGeometry.z)));
-  // The gap between two slates shows the one beneath, in deep shade.
-  const joint = mix(1, 0.06, smoothstep(0.34, 0.16, abs(positionGeometry.z)).mul(smoothstep(6.3, 5.5, positionGeometry.x)));
-  const slateBase = mix(mix(vec3(0.022, 0.037, 0.066), vec3(0.042, 0.052, 0.086), own), vec3(0.062, 0.085, 0.125), own2.mul(own2)).mul(mix(0.7, 1.3, sm.r)).mul(mix(0.3, 1, smoothstep(0, 0.35, tint.y))).mul(own2.mul(0.9).add(0.55)).mul(joint).mul(mix(0.75, 1.1, soot));
+  const mossy = smoothstep(0.7, 0.86, mossAt.mul(0.72).add(sm.g.oneMinus().mul(0.16)));
+  // On slates only a thin stain, along the lower lip where drips hang.
+  const ragged = map('crumb_m', positionWorld.xz.mul(0.55)).b;
+  const stain = smoothstep(0.5, 0.68, mossAt.mul(0.5).add(ragged.mul(0.62))).mul(smoothstep(9.0, 9.9, positionGeometry.x.add(ragged.sub(0.5).mul(1.3)))).mul(smoothstep(0.55, 0.8, normalGeometry.y))
+    // Only some slates, and only part of each lip, or it would draw a line along the whole course.
+    .mul(smoothstep(0.45, 0.6, own)).mul(smoothstep(0.5, 0.62, map('fog', vec2(positionGeometry.z.mul(0.09).add(own2.mul(5)), own.mul(9))).r));
+  // The gap between two slates shows the one beneath, in deep shade. The top course has nothing above it.
+  const joint = mix(1, 0.06, smoothstep(0.34, 0.16, abs(positionGeometry.z)).mul(smoothstep(5.85, 5.3, positionGeometry.x)).mul(smoothstep(-7.3, -8.1, positionWorld.y)));
+  const slateBase = mix(mix(vec3(0.026, 0.036, 0.054), vec3(0.046, 0.053, 0.073), own), vec3(0.07, 0.086, 0.112), own2.mul(own2)).mul(mix(0.7, 1.3, sm.r)).mul(mix(0.3, 1, smoothstep(0, 0.35, tint.y))).mul(own2.mul(0.9).add(0.55)).mul(joint).mul(mix(0.75, 1.1, soot));
   const lichen = smoothstep(0.71, 0.8, map('crumb_m', sst.mul(0.8)).b.mul(0.6).add(own2.mul(0.35)));
   const slate = std({
-    color: mix(mix(slateBase, vec3(0.3, 0.3, 0.24), lichen.mul(0.4)), mix(vec3(0.15, 0.16, 0.022), vec3(0.34, 0.27, 0.035), sm.b), mossy.mul(0.85).mul(joint)),
+    color: mix(mix(slateBase, vec3(0.3, 0.3, 0.24), lichen.mul(0.4)), mix(vec3(0.15, 0.16, 0.022), vec3(0.34, 0.27, 0.035), sm.b).mul(0.75), stain.mul(0.75)),
     // Overnight damp: smooth faces glint, moss does not.
-    roughness: mix(mix(0.62, 0.9, sm.r.mul(0.5).add(soot.mul(0.5))), 0.96, mossy),
-    normal: relief(map('slate_n', sst), sst, mix(0.5, 1.2, mossy)),
+    roughness: mix(mix(0.62, 0.9, sm.r.mul(0.5).add(soot.mul(0.5))), 0.96, stain),
+    normal: relief(map('slate_n', sst), sst, mix(0.5, 1, stain)),
     ao: mix(0.55, 1, tint.y).mul(mix(0.7, 1, sm.g)),
   });
 
@@ -141,10 +146,10 @@ export function makeMaterials(maps: Textures): Materials {
   });
   // Pots: fired clay with soot at the lip, pale bloom where rain has dried and a little lichen.
   const potTop = smoothstep(9, 17, positionGeometry.y.sub(28));
-  const bloomed = smoothstep(0.5, 0.8, map('fog', vec2(atan(positionGeometry.z, positionGeometry.x).mul(0.3), positionGeometry.y.mul(0.03))).r);
+  const bloomed = smoothstep(0.5, 0.8, map('fog', vec2(bst.x.mul(0.5), bst.y.mul(0.21))).r);
   const pot = std({
     color: mix(mix(vec3(0.56, 0.155, 0.043), vec3(0.52, 0.28, 0.15), bloomed.mul(0.45)).mul(tint.x.mul(0.5).add(0.55)).mul(mix(0.7, 1.18, stone.r)), vec3(0.05, 0.036, 0.03), clamp(potTop.mul(0.6).add(stone.b.sub(0.5).mul(0.7)).add(tint.y.sub(0.5).mul(0.2)), 0, 0.85)),
-    roughness: float(0.8), normal: relief(map('stone_n', bst.mul(2.3)), bst, float(0.42)), ao: mix(0.7, 1, stone.g),
+    roughness: float(0.8), normal: relief(map('stone_n', bst.mul(2)), bst, float(0.42)), ao: mix(0.7, 1, stone.g),
   });
   const ridge = std({
     color: mix(vec3(0.125, 0.052, 0.03), vec3(0.055, 0.04, 0.036), own).mul(mix(0.55, 1.3, stone.r)).mul(mix(0.6, 1.1, soot)).mul(mossy.mul(-0.4).add(1)).add(vec3(0.1, 0.095, 0.012).mul(mossy.mul(0.8))),
@@ -210,10 +215,16 @@ export function makeMaterials(maps: Textures): Materials {
     color: mix(mix(vec3(0.75, 0.62, 0.42), vec3(0.55, 0.41, 0.24), map('fog', tk).r.mul(0.7)), vec3(0.32, 0.035, 0.03), ink.mul(0.88)),
     roughness: float(0.82), normal: relief(map('wood_n', tk.mul(1.5)), tk, float(0.25)),
   });
-  const cushion = map('crumb_m', positionGeometry.xz.add(positionGeometry.y).mul(0.9).add(own));
+  // Moss: thousands of tiny upright shoots. Dark between them, golden at the tips, pale and velvety at a glancing look.
+  const shoots = positionWorld.xz.add(positionWorld.y.mul(vec2(0.3, 0.2)));
+  const cushion = map('crumb_m', shoots.mul(1.9));
+  const fine = map('crumb_m', shoots.mul(5.3).add(0.37));
+  const velvet = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 2.2);
+  // Light sinks into moss and spreads, so it shades far more softly than its shape alone would.
+  const skyward = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
   const mossMat = std({
-    color: mix(vec3(0.075, 0.095, 0.012), vec3(0.36, 0.33, 0.045), cushion.r.mul(0.7).add(tint.x.mul(0.45)).sub(0.12)).mul(mix(0.8, 1.2, own)),
-    roughness: float(1), normal: relief(map('crumb_n', positionGeometry.xz.add(positionGeometry.y).mul(0.9).add(own)), positionGeometry.xz.add(positionGeometry.y.mul(vec2(0.7, 0.4))), float(0.9)), ao: tint.x.mul(0.6).add(0.4),
+    color: mix(vec3(0.03, 0.034, 0.01), mix(vec3(0.2, 0.18, 0.036), vec3(0.3, 0.22, 0.045), own), smoothstep(0.25, 0.95, cushion.r.mul(0.55).add(fine.r.mul(0.6)).add(tint.x.mul(0.25)).sub(0.1))).add(vec3(0.13, 0.12, 0.04).mul(velvet)),
+    roughness: float(1), normal: normalize(mix(relief(map('crumb_n', shoots.mul(3.1)), shoots, float(2.2)), skyward, 0.5)), ao: smoothstep(0, 0.4, tint.x).mul(0.4).add(0.6),
   });
   void pow; void sin; void time;
 

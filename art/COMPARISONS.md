@@ -45,10 +45,23 @@ Changed: softer coat contrast, so strands blend; greyer tail and ears; thinner w
 
 Changed: ears seated lower and closer; eyelid hidden until a blink; gaps between slates stay dark.
 
-## Round 6 (mouse and rooftops): where it stands
-What still differs from the photos:
+## Round 6 (mouse and rooftops)
+What still differed from the photos:
 - **Mouse**: fur is finer and more even than a real ruffled coat, and looks slightly stippled close up.
 - **Biscuit**: the photo's shapes are plumper.
 - **Waffle**: the photo's edges are more broken.
 - **Rooftops**: thin moss lines remain up some slate sides; chimney pots show flat facets at the base close up; moss cushions look leaf-like.
+- **Fog**: a far wet roof glints through it when facing the sun.
+
+## Round 7 (mouse, rooftops and close-ups): where it stands
+Fixed since round 6:
+- **Fur**: on half the body every hair had the same length, place and shade, because of a bug in how hairs were numbered. Each hair now differs, hairs join into strokes instead of dots, and they gather in tufts like photo 04.
+- **Chimney pots**: smooth at the base. The clay texture now wraps round the pot; before, it changed direction from face to face.
+- **Moss**: separate olive-gold clumps with a rough surface along the lower edges of the slates, as in photo 12. No more leaf shapes or long yellow lines.
+
+What still differs from the photos:
+- **Mouse**: photo 04 has a darker, greyer back; ours is more golden in this light.
+- **Rooftops**: photo 12 has more moss, in smaller clumps. Straight shadow edges run down the chimney pots. These are real shadows from the next pot. Slates in shade are bluer than photo 12.
+- **Biscuit**: the photo's shapes are plumper.
+- **Waffle**: the photo's edges are more broken.
 - **Fog**: a far wet roof glints through it when facing the sun.

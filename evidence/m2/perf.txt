@@ -1,7 +1,9 @@
 Apple M6, headless Chrome with GPU
-High, WebGPU 2560x1440, corner, full size: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 2.7 ms; 324 draws, 3800k triangles; 602 frames at 2560px wide; falls 0
-High, WebGL 2 1920x1080, corner: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 3.9 ms; 362 draws, 4078k triangles; 480 frames at 1920px wide; falls 0
-Low settings, WebGPU 1920x1080, corner: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 2.8 ms; 225 draws, 2548k triangles; 480 frames at 1920px wide; falls 0
-corner 107 draws, 1446k triangles in view; 419 draws, 4365k triangles over all passes
-cornerBend 94 draws, 1404k triangles in view; 392 draws, 4303k triangles over all passes
-overlook 92 draws, 1392k triangles in view; 390 draws, 4279k triangles over all passes
+High, WebGPU 2560x1440, corner, full size: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 2.4 ms; 329 draws, 3825k triangles; 603 frames at 2560px wide; falls 0
+Uncapped High, WebGPU 2560x1440, corner: 135 fps average, 7.4 ms; worst 1% 15.8 ms; script 6.9 ms; 369 draws, 4115k triangles; 1081 frames at 2560px wide; falls 0
+High, WebGL 2 1920x1080, corner: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 3.9 ms; 366 draws, 4101k triangles; 481 frames at 1920px wide; falls 0
+Low settings, WebGPU 1920x1080, corner: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 3.1 ms; 228 draws, 2562k triangles; 480 frames at 1920px wide; falls 0
+(Before the new fur, uncapped: 145 and 146 fps average, worst 1% 14.3 ms.)
+corner 108 draws, 1451k triangles in view; 424 draws, 4389k triangles over all passes
+cornerBend 95 draws, 1409k triangles in view; 397 draws, 4327k triangles over all passes
+overlook 93 draws, 1397k triangles in view; 395 draws, 4303k triangles over all passes
