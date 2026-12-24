@@ -11,7 +11,8 @@ export interface Place {
   parapets: { x: number; ridge: number; rise: number }[];
   /** Brick end wall facing back down the street. */
   gable?: { x: number; ridge: number };
-  stacks: [number, number, number, number?][];
+  /** x, y, z, turn, and which row of pots it wears. */
+  stacks: [number, number, number, number?, ('A' | 'B' | 'C')?][];
   smoking: number[];
   skylights: OnRoof[];
   dormers: OnRoof[];
@@ -43,7 +44,7 @@ export const sill: Place = {
   ],
   parapets: [{ x: 146, ridge: -2.5, rise: 1.7 }, { x: 260, ridge: -4, rise: 2.0 }, { x: 291, ridge: -3, rise: 1.0 }],
   gable: { x: 288.2, ridge: -3 },
-  stacks: [[64, -30, 24], [146, -31, 27], [146, -40, -48, 0.01], [214, -32, 12, 0.02], [260, -31, 27], [316, -30, 21], [372, -38, 9], [418, -27, -22, 0.01]],
+  stacks: [[64, -30, 24, 0, 'B'], [146, -31, 27], [146, -40, -48, 0.01, 'C'], [214, -32, 12, 0.02, 'C'], [260, -31, 27, Math.PI, 'B'], [316, -30, 21, 0, 'A'], [372, -38, 9, 0, 'B'], [418, -27, -22, 0.01, 'C']],
   smoking: [1, 3, 5],
   skylights: [{ x: 92, side: -1, down: 24 }, { x: 176, side: -1, down: 30 }, { x: 312, side: -1, down: 26 }, { x: 356, side: -1, down: 38 }],
   dormers: [{ x: 118, side: -1, down: 46 }, { x: 236, side: -1, down: 44 }, { x: 396, side: -1, down: 50 }],

@@ -134,19 +134,32 @@ def pot(b, at, h, r, crown, seed, seg=72, col=(1, 1, 1)):
     b.lathe([(r * 0.71, h - 6), (0.0, h - 6)], 20, 'soot', at=at)
 for i, z in enumerate((-13.2, -6.7, 0.2, 6.6, 13.1)):
     pots.append(((rng.normal(0, .25), top + 0.7, z), [15.5, 13.2, 17.5, 13.4, 15.2][i], [2.55, 2.6, 2.4, 2.65, 2.5][i], i == 2, i, (0.75 + 0.3 * rng.random(), rng.random(), 1)))
-    pot(b, *pots[-1][:5], col=pots[-1][5])
 stack = b.object('stack', 7)
 sharp(stack, 40)
 out.append(stack)
-# The same stack for the distance: plain bricks and lighter pots.
+# Pots are kept apart from the bricks, so no two neighbouring stacks need wear the same row. Places along z, height, radius, crown.
+own = np.random.default_rng(77)
+def row(places): return [((own.normal(0, .3), top + .7, z), h, r, crown, 10 + k, (.6 + .5 * own.random(), own.random(), 1)) for k, (z, h, r, crown) in enumerate(places)]
+SETS = {
+    'potsA': pots,
+    'potsB': row([(-12.6, 10.6, 3.0, False), (-4.4, 19.6, 2.25, True), (3.4, 12.6, 2.75, False), (12.2, 16.4, 2.3, True)]),
+    'potsC': row([(-13.7, 17.6, 2.25, False), (-8.1, 17.0, 2.3, False), (.2, 13.6, 2.95, True), (12.6, 11.2, 2.6, False)]),
+}
+for name, places in SETS.items():
+    b = Builder()
+    for at, h, r, crown, seed, col in places: pot(b, at, h, r, crown, seed, col=col)
+    ob = b.object(name, 7); sharp(ob, 40); out.append(ob)
+    b = Builder()
+    for at, h, r, crown, seed, col in places:
+        k = 1.1 if crown else 1
+        b.lathe([(r * 1.115, 0), (r * 1.1, .9), (r * .99, 2), (r * .84, h - 2.2), (r * k, h - 1.8), (r * k, h - 1.3), (r * .91 * k, h - .9), (r * .88 * k, h), (r * .7, h), (r * .7, h - 3)], 18, 'pot', col, at=at, wrap=2)
+        b.lathe([(r * .7, h - 2), (0, h - 2)], 9, 'soot', at=at)
+    ob = b.object(name + 'Far', 7); sharp(ob, 40); out.append(ob)
+# The same stack for the distance: plain bricks.
 b = Builder()
 b.box((-hx + 0.28, -14, -hz + 0.28), (hx - 0.28, top, hz - 0.28), 'mortar')
 for lo, hi, tone3, turn in bricks: b.box(lo, hi, 'brick', tone3, turn=turn)
 b.add([(-hx, top + .1, -hz), (-hx, top + .1, hz), (0, top + 1.5, hz - 1.5), (0, top + 1.5, -hz + 1.5), (hx, top + .1, -hz), (hx, top + .1, hz)], [(0, 1, 2, 3), (3, 2, 5, 4), (1, 5, 2), (0, 3, 4)], 'mortar')
-for at, h, r, crown, seed, col in pots:
-    k = 1.1 if crown else 1
-    b.lathe([(r * 1.115, 0), (r * 1.1, .9), (r * .99, 2), (r * .84, h - 2.2), (r * k, h - 1.8), (r * k, h - 1.3), (r * .91 * k, h - .9), (r * .88 * k, h), (r * .7, h), (r * .7, h - 3)], 18, 'pot', col, at=at, wrap=2)
-    b.lathe([(r * .7, h - 2), (0, h - 2)], 9, 'soot', at=at)
 far = b.object('stackFar', 7); sharp(far, 40); out.append(far)
 
 # ---- Slates: eight different broken edges. Length runs along x, down the slope.

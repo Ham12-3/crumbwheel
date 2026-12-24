@@ -177,7 +177,9 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   }
 
   // --- Chimney stacks, windows in the roof, aerials.
-  for (const [x, y, z, turn = 0] of place.stacks) field.add('stack', [at(x, y, z, [0, turn, 0])], { cast: true, far: 'stackFar', castFar: true, within: 42 });
+  for (const [x, y, z, turn = 0, pots = 'A'] of place.stacks) for (const part of ['stack', `pots${pots}`]) {
+    field.add(part, [at(x, y, z, [0, turn, 0])], { cast: true, far: `${part}Far`, castFar: true, within: 42 });
+  }
   const houseAt = (x: number): House => place.houses.find((h) => x >= h.from && x <= h.to)!;
   const slopeAt = (w: OnRoof, raise: number): [number, number, number] => [w.x, houseAt(w.x).ridge - 0.3 + raise - w.down * Math.sin(PITCH), w.side * w.down * Math.cos(PITCH)];
   field.add('skylight', place.skylights.map((w) => onSlope(...slopeAt(w, 0.1), w.side)), { cast: true });
@@ -194,7 +196,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   }
   field.add(['slate0', 'slate1', 'slate2', 'slate3'], caps, { cast: true, far: 'slateFar', within: 24 });
   field.add('dormer', place.dormers.map((w) => at(...slopeAt(w, 0), [0, (-w.side * Math.PI) / 2, 0])), { cast: true });
-  if (place.smoking.length) group.add(makeSmoke(assets.textures, place.smoking.map((i) => new THREE.Vector3(place.stacks[i]![0], place.stacks[i]![1] + 44, place.stacks[i]![2] + 0.2))));
+  if (place.smoking.length) group.add(makeSmoke(assets.textures, place.smoking.map((i) => new THREE.Vector3(place.stacks[i]![0], place.stacks[i]![1] + (place.stacks[i]![4] === 'C' ? 40 : 44), place.stacks[i]![2] + 0.2))));
 
   // --- Terraces standing in the fog. Each row runs along x, so the houses are turned a quarter.
   const houses: THREE.Matrix4[] = [];

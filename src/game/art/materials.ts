@@ -119,7 +119,7 @@ export function makeMaterials(maps: Textures): Materials {
     .mul(smoothstep(0.45, 0.6, own)).mul(smoothstep(0.5, 0.62, map('fog', vec2(positionGeometry.z.mul(0.09).add(own2.mul(5)), own.mul(9))).r));
   // The gap between two slates shows the one beneath, in deep shade. The top course has nothing above it.
   const joint = mix(1, 0.06, smoothstep(0.34, 0.16, abs(positionGeometry.z)).mul(smoothstep(5.85, 5.3, positionGeometry.x)).mul(smoothstep(-7.3, -8.1, positionWorld.y)));
-  const slateBase = mix(mix(vec3(0.026, 0.036, 0.054), vec3(0.046, 0.053, 0.073), own), vec3(0.07, 0.086, 0.112), own2.mul(own2)).mul(mix(0.7, 1.3, sm.r)).mul(mix(0.3, 1, smoothstep(0, 0.35, tint.y))).mul(own2.mul(0.9).add(0.55)).mul(joint).mul(mix(0.75, 1.1, soot));
+  const slateBase = mix(mix(vec3(0.034, 0.037, 0.045), vec3(0.053, 0.055, 0.063), own), vec3(0.08, 0.087, 0.1), own2.mul(own2)).mul(mix(0.7, 1.3, sm.r)).mul(mix(0.3, 1, smoothstep(0, 0.35, tint.y))).mul(own2.mul(0.9).add(0.55)).mul(joint).mul(mix(0.75, 1.1, soot));
   const lichen = smoothstep(0.71, 0.8, map('crumb_m', sst.mul(0.8)).b.mul(0.6).add(own2.mul(0.35)));
   const slate = std({
     color: mix(mix(slateBase, vec3(0.3, 0.3, 0.24), lichen.mul(0.4)), mix(vec3(0.15, 0.16, 0.022), vec3(0.34, 0.27, 0.035), sm.b).mul(0.75), stain.mul(0.75)),
@@ -168,7 +168,7 @@ export function makeMaterials(maps: Textures): Materials {
   const each = hash(floor(fst.x.add(shift)).add(floor(fst.y).mul(57)).add(house.mul(91)));
   const lines = smoothstep(0, 0.12, lap).mul(smoothstep(0, 0.06, min(fract(fst.x.add(shift)), fract(fst.x.add(shift)).oneMinus())));
   const farslate = std({
-    color: mix(vec3(0.075, 0.085, 0.107), vec3(0.15, 0.14, 0.15), each).mul(lines.mul(0.6).add(0.4)).mul(mix(0.6, 1.2, map('fog', positionWorld.xz.mul(0.013)).r)),
+    color: mix(vec3(0.08, 0.084, 0.095), vec3(0.15, 0.14, 0.15), each).mul(lines.mul(0.6).add(0.4)).mul(mix(0.6, 1.2, map('fog', positionWorld.xz.mul(0.013)).r)),
     roughness: mix(0.45, 0.8, each), normal: relief(map('slate_n', bst.mul(3)), bst, float(0.7)),
   });
   const plain = std({ color: mix(vec3(0.34, 0.33, 0.3), vec3(0.13, 0.12, 0.11), stone.b), roughness: float(0.85), normal: relief(map('stone_n', bst.mul(2)), bst, float(0.9)) });
