@@ -249,10 +249,28 @@ function frame(now: number): void {
 const stageKit = { view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
 export type StageKit = typeof stageKit;
 
-/** The first picture makes the graphics card build every material. Do that before the ride starts, not during it. */
+/**
+ * Whatever the graphics card sees for the first time, it has to build, and that takes long enough to feel.
+ * So before the ride starts it is shown everything in the level at once, near and far versions alike.
+ */
 async function warmUp(): Promise<void> {
   const { device } = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
+  // One fall as well, or the first real one would stutter.
+  await rapierReady;
+  if (tumbles.start(run.rider, rig.snapshot())) tumbles.update(1 / 60);
+  const was = new Map<THREE.Object3D, [boolean, boolean]>();
+  scene.traverse((o) => {
+    if (o === light.sun || o === light.sun.target) return;
+    was.set(o, [o.visible, o.frustumCulled]);
+    o.visible = true;
+    o.frustumCulled = false;
+  });
   for (let i = 0; i < 3; i++) {
+    if (i === 1) for (const [o, [visible, culled]] of was) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+    }
+    if (i === 2) tumbles.clear();
     draw();
     await device?.queue.onSubmittedWorkDone();
     await new Promise((r) => setTimeout(r, 0));

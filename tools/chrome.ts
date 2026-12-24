@@ -16,10 +16,15 @@ export interface Page {
   errors: string[];
 }
 
+/** If one of several parallel jobs fails the script ends at once, so whatever is still open is closed on the way out. */
+const open = new Set<ReturnType<typeof spawn>>();
+process.on('exit', () => open.forEach((c) => c.kill()));
+
 /** One Chrome with one page. Background tabs are paused by Chrome, so parallel jobs each need their own. */
 export async function withChrome(use: (page: Page) => Promise<void>, limitSeconds = 60, flags: string[] = []): Promise<void> {
   const profile = mkdtempSync(join(tmpdir(), 'crumbwheel-chrome-'));
   const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--enable-gpu', '--use-angle=metal', ...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  open.add(chrome);
   try {
     const endpoint = await new Promise<string>((ok, bad) => {
       let text = '';
@@ -41,6 +46,7 @@ export async function withChrome(use: (page: Page) => Promise<void>, limitSecond
   } finally {
     chrome.kill();
     await new Promise((r) => (chrome.exitCode === null && chrome.signalCode === null ? chrome.once('exit', r) : r(null)));
+    open.delete(chrome);
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }

@@ -63,7 +63,7 @@ export const sill: Place = {
     { name: 'peg', s: 274, e: 1.5, y: 0.0, turn: [0, -0.35, 0], scale: 0.9 },
     { name: 'leaf', s: 325, e: 1.5, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
     { name: 'match', s: 385, e: -1.5, y: 0.02, turn: [0, -0.7, 0], scale: 1 },
-    { name: 'saucer', s: 417.4, e: 0, y: 0.0, turn: [0, 0, 0], scale: 1.05 },
+    { name: 'saucer', s: 419.8, e: 0, y: 0.0, turn: [0, 0, 0], scale: 1.05 },
   ],
   feather: [48, -2.7, 1.85],
 };

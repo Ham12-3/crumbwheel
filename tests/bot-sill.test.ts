@@ -27,8 +27,23 @@ describe('bot on level 1, keys only, 0.2 s delay, classic', () => {
   });
 });
 
-it('someone with slow reactions (0.35 s) does not fall in the first 15 s', () => {
-  for (let seed = 1; seed <= 20; seed++) expect(ride(seed, { delay: 0.35 }, 15).falls.length).toBe(0);
+describe('beginners: 0.3 s reactions, no foresight, clumsy hops, lapses of attention', () => {
+  const rides = Array.from({ length: 40 }, (_, i) => ride(i + 1, { delay: 0.3, novice: true }));
+  const falls = rides.flatMap((r) => r.falls);
+
+  it('all get to the end within three minutes', () => {
+    for (const r of rides) expect(r.phase).toBe('finished');
+  });
+  it('fall now and then, but not much', () => {
+    expect(falls.length / rides.length).toBeLessThan(2.5);
+    expect(falls.length).toBeGreaterThan(0);
+  });
+  it('are never stopped by one bad spot', () => {
+    for (let s = 0; s < track.length; s += 10) expect(falls.filter((f) => f.s >= s && f.s < s + 20).length / falls.length, `around ${s} m`).toBeLessThan(0.25);
+  });
+  it('rarely fall in the first 15 s', () => {
+    expect(rides.filter((r) => r.falls.some((f) => f.at < 15)).length / rides.length).toBeLessThan(0.16);
+  });
 });
 
 it('has 50 crystals, and every one of them can be reached', () => {

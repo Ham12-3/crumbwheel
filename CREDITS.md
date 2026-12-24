@@ -1,6 +1,6 @@
 # Credits
 
-The game uses no outside art, sound or textures. Every model and texture is made by the scripts in `art/blender`, and the rest is made in code.
+The game uses no outside art, sound or textures. Every model and texture is made by the scripts in `art/blender`. Every sound and all the music are made by `src/audio`, and the rest is made in code.
 
 | Library | Licence | Source |
 |---|---|---|

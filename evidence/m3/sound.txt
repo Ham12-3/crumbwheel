@@ -1,0 +1,5 @@
+lantern 13.3, fall 21.4, lantern 34.2, fall 49.4, lantern 67.2, lantern 79.9, lantern 87.7, lantern 98.5, finish 107.0
+all      loudness -22.6 LUFS, range 3.2 LU, true peak -3.9 dBFS
+effects  loudness -26.0 LUFS, range 4.3 LU, true peak -4.0 dBFS
+world    loudness -27.6 LUFS, range 4.2 LU, true peak -11.7 dBFS
+music    loudness -27.8 LUFS, range 6.5 LU, true peak -11.3 dBFS

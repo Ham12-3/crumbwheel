@@ -52,6 +52,11 @@ export class Tumbles {
     return t ? new THREE.Vector3(t.x, t.y, t.z) : null;
   }
 
+  /** Forget every fall in progress. */
+  clear(): void {
+    while (this.live.length) this.drop(this.live[0]!);
+  }
+
   start(r: Rider, snap: Snapshot): boolean {
     const R = this.rapier;
     if (!R) return false;

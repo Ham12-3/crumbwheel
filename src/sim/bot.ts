@@ -31,11 +31,20 @@ export class Bot {
   private aim = 0;
   private readonly delay: number;
   private readonly greedy: boolean;
+  private readonly novice: boolean;
+  /** What a novice has seen but not yet reacted to. */
+  private seen: Rider[] = [];
+  private lapse = 0;
 
-  /** `delay` is the reaction time in seconds. A `greedy` bot also steers for sugar crystals. */
-  constructor(seed: number, options: { delay?: number; greedy?: boolean } = {}) {
+  /**
+   * `delay` is the reaction time in seconds. A `greedy` bot also steers for sugar crystals.
+   * The usual bot allows for its own delay perfectly, so it shows that a level can be done, not how hard it is.
+   * A `novice` cannot: it answers what it saw a moment ago, times hops badly and now and then stops paying attention.
+   */
+  constructor(seed: number, options: { delay?: number; greedy?: boolean; novice?: boolean } = {}) {
     this.delay = Math.round((options.delay ?? 0.2) / DT);
     this.greedy = options.greedy ?? false;
+    this.novice = options.novice ?? false;
     this.rng = makeRng(seed);
     this.phase = this.rng() * 100;
     this.pace = 0.92 + this.rng() * 0.14;
@@ -45,9 +54,21 @@ export class Bot {
     this.queue = [];
     this.lean = 0;
     this.held = 0;
+    this.seen = [];
   }
 
   next(run: Run): RiderInput {
+    if (this.novice) {
+      this.seen.push({ ...run.rider });
+      if (this.seen.length > this.delay + 1) this.seen.shift();
+      if (this.tick++ % THINK_EVERY) return { ...this.decision, hop: false };
+      // About every ten seconds, half a second of holding whatever is held.
+      if (this.lapse > 0) this.lapse -= DT * THINK_EVERY;
+      else if (this.rng() < (DT * THINK_EVERY) / 10) this.lapse = 0.5;
+      const fresh = this.decide(run);
+      this.decision = this.lapse > 0 ? { ...this.decision, hop: fresh.hop } : fresh;
+      return this.decision;
+    }
     if (this.tick++ % THINK_EVERY === 0) this.decision = this.decide(run);
     else this.decision = { ...this.decision, hop: false };
     this.queue.push(this.decision);
@@ -56,6 +77,7 @@ export class Bot {
 
   /** Where the rider will be once the keys already pressed take effect. People do this without thinking. */
   private foresee(run: Run): Rider {
+    if (this.novice) return this.seen[0]!;
     const ghost = { ...run.rider };
     for (let i = 0; i + 1 < this.queue.length; i += 2) {
       const a = this.queue[i]!;
@@ -109,7 +131,9 @@ export class Bot {
     const gap = track.gaps.find((g) => g.to > r.s);
     if (gap && gap.from !== this.aimedGap) {
       const takeoff = gap.from - 0.7 + this.hopNoise;
-      if (r.s >= takeoff && r.grounded) {
+      // Everyone sees a gap coming, so a novice allows for the delay here, but judges it less well.
+      const s = this.novice ? r.s + r.v * this.delay * DT + this.hopNoise * 1.5 : r.s;
+      if (s >= takeoff && r.grounded) {
         hop = true;
         this.aimedGap = gap.from;
         this.hopNoise = (this.rng() - 0.5) * 0.6;

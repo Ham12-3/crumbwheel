@@ -65,3 +65,9 @@ What still differs from the photos:
 - **Biscuit**: the photo's shapes are plumper.
 - **Waffle**: the photo's edges are more broken.
 - **Fog**: a far wet roof glints through it when facing the sun.
+
+## Round 8 (rooftops, during M3)
+- Chimney stacks now wear three different rows of pots. Before, every one had the same five.
+- Slate is slightly greyer. A stronger change was tried and undone: it fixed the shade but turned sunlit slate brown.
+
+What still differs: slate in deep shade is bluer than photo 12, and photo 12 has more moss in smaller clumps.

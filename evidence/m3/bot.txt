@@ -1,0 +1,46 @@
+Bakery window sill: 423 m, classic, bot delay 0.2 s
+run  1  finished  82.0s  falls 0  widest 0.14m  crystals 27/50  
+run  2  finished  81.6s  falls 0  widest 0.19m  crystals 30/50  
+run  3  finished  81.9s  falls 0  widest 0.19m  crystals 22/50  
+run  4  finished  81.6s  falls 0  widest 0.18m  crystals 30/50  
+run  5  finished  81.5s  falls 0  widest 0.19m  crystals 28/50  
+run  6  finished  82.0s  falls 0  widest 0.19m  crystals 22/50  
+run  7  finished  81.9s  falls 0  widest 0.14m  crystals 24/50  
+run  8  finished  81.5s  falls 0  widest 0.16m  crystals 23/50  
+run  9  finished  81.5s  falls 0  widest 0.16m  crystals 23/50  
+run 10  finished  81.4s  falls 0  widest 0.16m  crystals 28/50  
+run 11  finished  81.5s  falls 0  widest 0.14m  crystals 24/50  
+run 12  finished  81.9s  falls 0  widest 0.18m  crystals 25/50  
+run 13  finished  81.6s  falls 0  widest 0.16m  crystals 27/50  
+run 14  finished  81.6s  falls 0  widest 0.16m  crystals 25/50  
+run 15  finished  81.6s  falls 0  widest 0.17m  crystals 25/50  
+run 16  finished  81.8s  falls 0  widest 0.18m  crystals 22/50  
+run 17  finished  81.7s  falls 0  widest 0.21m  crystals 25/50  
+run 18  finished  81.5s  falls 0  widest 0.16m  crystals 20/50  
+run 19  finished  81.6s  falls 0  widest 0.23m  crystals 28/50  
+run 20  finished  81.6s  falls 0  widest 0.18m  crystals 25/50  
+
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1633s simulated)
+
+Steering for crystals:
+run  1  finished  81.6s  falls 0  widest 1.13m  crystals 49/50  
+run  2  finished  81.2s  falls 0  widest 1.01m  crystals 48/50  
+run  3  finished  81.6s  falls 0  widest 1.00m  crystals 47/50  
+run  4  finished  81.2s  falls 0  widest 1.01m  crystals 48/50  
+run  5  finished  81.1s  falls 0  widest 1.10m  crystals 49/50  
+run  6  finished  81.6s  falls 0  widest 0.97m  crystals 49/50  
+run  7  finished  81.6s  falls 0  widest 1.08m  crystals 48/50  
+run  8  finished  81.1s  falls 0  widest 1.02m  crystals 48/50  
+run  9  finished  81.1s  falls 0  widest 1.04m  crystals 49/50  
+run 10  finished  81.1s  falls 0  widest 1.08m  crystals 50/50  
+run 11  finished  81.2s  falls 0  widest 1.15m  crystals 49/50  
+run 12  finished  81.5s  falls 0  widest 0.98m  crystals 47/50  
+run 13  finished  81.3s  falls 0  widest 1.05m  crystals 50/50  
+run 14  finished  81.2s  falls 0  widest 1.15m  crystals 49/50  
+run 15  finished  81.2s  falls 0  widest 1.04m  crystals 48/50  
+run 16  finished  81.4s  falls 0  widest 1.08m  crystals 49/50  
+run 17  finished  81.4s  falls 0  widest 1.06m  crystals 48/50  
+run 18  finished  81.2s  falls 0  widest 1.02m  crystals 48/50  
+run 19  finished  81.3s  falls 0  widest 1.06m  crystals 49/50  
+run 20  finished  81.2s  falls 0  widest 1.10m  crystals 50/50  
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1626s simulated)

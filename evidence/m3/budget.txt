@@ -1,0 +1,12 @@
+alley        178 draws, 1128k triangles in view; 687 draws, 4256k triangles over all passes
+bigGap       206 draws, 1229k triangles in view; 760 draws, 4893k triangles over all passes
+corner       140 draws, 1098k triangles in view; 549 draws, 3890k triangles over all passes
+crack        258 draws, 1371k triangles in view; 902 draws, 5559k triangles over all passes
+descent      234 draws, 1433k triangles in view; 825 draws, 5470k triangles over all passes
+finishAhead  124 draws, 1064k triangles in view; 544 draws, 4233k triangles over all passes
+firstBend    294 draws, 1459k triangles in view; 962 draws, 5374k triangles over all passes
+lastGap      148 draws, 1231k triangles in view; 625 draws, 4996k triangles over all passes
+overlook     122 draws, 1066k triangles in view; 528 draws, 4051k triangles over all passes
+parapet      252 draws, 1400k triangles in view; 842 draws, 5043k triangles over all passes
+sWay         208 draws, 1252k triangles in view; 762 draws, 4681k triangles over all passes
+sillStart    294 draws, 1355k triangles in view; 922 draws, 4618k triangles over all passes
