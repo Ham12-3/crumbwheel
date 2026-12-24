@@ -1,0 +1,189 @@
+/** A track is a centre line sampled every 10 cm, built from straights and eased bends. */
+import { clamp, lerp, rad } from './math.ts';
+import { tuning } from './tuning.ts';
+import type { SurfaceName } from './tuning.ts';
+
+export interface Piece {
+  length?: number;
+  /** Bend radius in metres and angle in degrees. Positive angle turns right. */
+  radius?: number;
+  angle?: number;
+  /** Metres used to ease into and out of the bend. */
+  ease?: number;
+  width?: number;
+  /** Rise over run. 0.1 climbs 1 m every 10 m. */
+  grade?: number;
+  surface?: SurfaceName;
+  gap?: boolean;
+  lantern?: boolean;
+  /** Fastest speed this piece is meant to be ridden at. */
+  speed?: number;
+  name?: string;
+}
+
+export interface TrackSample {
+  s: number;
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  curvature: number;
+  grade: number;
+  width: number;
+  surface: SurfaceName;
+  solid: boolean;
+  speed: number;
+}
+
+export interface Located {
+  s: number;
+  /** Distance right of the centre line. */
+  e: number;
+}
+
+export const DS = 0.1;
+
+export class Track {
+  readonly name: string;
+  readonly samples: TrackSample[] = [];
+  readonly lanterns: number[] = [];
+  readonly gaps: { from: number; to: number }[] = [];
+  readonly marks: Record<string, { from: number; to: number }> = {};
+  readonly length: number;
+  readonly finish: number;
+
+  constructor(name: string, pieces: Piece[], defaults: { width: number; surface: SurfaceName }) {
+    this.name = name;
+    const curvature: number[] = [];
+    const grade: number[] = [];
+    const width: number[] = [];
+    const surface: SurfaceName[] = [];
+    const solid: boolean[] = [];
+    const speed: number[] = [];
+    for (const p of pieces) {
+      const from = curvature.length;
+      const k = p.radius ? Math.sign(p.angle ?? 0) / p.radius : 0;
+      const ease = p.ease ?? 4;
+      const length = p.radius ? p.radius * rad(Math.abs(p.angle ?? 0)) + ease : (p.length ?? 0);
+      if (p.radius && length < 2 * ease) throw new Error(`${name}: bend too short for its ease`);
+      const n = Math.round(length / DS);
+      for (let i = 0; i < n; i++) {
+        const at = (i + 0.5) * DS;
+        const t = p.radius ? clamp(Math.min(at, length - at) / ease, 0, 1) : 0;
+        curvature.push(k * t * t * (3 - 2 * t));
+        grade.push(p.grade ?? 0);
+        width.push(p.width ?? defaults.width);
+        surface.push(p.surface ?? defaults.surface);
+        solid.push(!p.gap);
+        speed.push(p.speed ?? tuning.speed.cruise);
+      }
+      const to = curvature.length;
+      if (p.gap) this.gaps.push({ from: from * DS, to: to * DS });
+      if (p.lantern) this.lanterns.push(from * DS + 1);
+      if (p.name) this.marks[p.name] = { from: from * DS, to: to * DS };
+    }
+    const g = blur(grade, 20);
+    const w = blur(width, 10);
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    let heading = 0;
+    for (let i = 0; i < curvature.length; i++) {
+      this.samples.push({
+        s: i * DS, x, y, z, heading,
+        curvature: curvature[i]!, grade: g[i]!, width: w[i]!,
+        surface: surface[i]!, solid: solid[i]!, speed: speed[i]!,
+      });
+      const mid = heading + (curvature[i]! * DS) / 2;
+      x += Math.cos(mid) * DS;
+      z += Math.sin(mid) * DS;
+      y += g[i]! * DS;
+      heading += curvature[i]! * DS;
+    }
+    this.length = this.samples.length * DS;
+    this.finish = this.marks.finish?.from ?? this.length - 6;
+  }
+
+  /** Interpolated centre line. Past either end it carries on straight. */
+  at(s: number): TrackSample {
+    const last = this.samples.length - 1;
+    const f = clamp(s / DS, 0, last);
+    const i = Math.min(Math.floor(f), last - 1);
+    const t = f - i;
+    const a = this.samples[i]!;
+    const b = this.samples[i + 1]!;
+    const near = t < 0.5 ? a : b;
+    return {
+      s,
+      x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t),
+      heading: lerp(a.heading, b.heading, t),
+      curvature: lerp(a.curvature, b.curvature, t),
+      grade: lerp(a.grade, b.grade, t),
+      width: lerp(a.width, b.width, t),
+      surface: near.surface, solid: this.solidAt(s), speed: near.speed,
+    };
+  }
+
+  solidAt(s: number): boolean {
+    if (s < 0 || s > this.length) return false;
+    for (const g of this.gaps) if (s >= g.from && s < g.to) return false;
+    return true;
+  }
+
+  /** Nearest point on the centre line, searching only near `hint` so crossing tracks never confuse it. */
+  locate(x: number, z: number, hint: number): Located {
+    let i = clamp(Math.round(hint / DS), 0, this.samples.length - 1);
+    const d2 = (j: number): number => {
+      const q = this.samples[j]!;
+      return (q.x - x) ** 2 + (q.z - z) ** 2;
+    };
+    let best = d2(i);
+    for (;;) {
+      if (i + 1 < this.samples.length && d2(i + 1) < best) best = d2(++i);
+      else if (i > 0 && d2(i - 1) < best) best = d2(--i);
+      else break;
+    }
+    const q = this.samples[i]!;
+    const dx = x - q.x;
+    const dz = z - q.z;
+    const c = Math.cos(q.heading);
+    const n = Math.sin(q.heading);
+    const e = -dx * n + dz * c;
+    const along = (dx * c + dz * n) / Math.max(0.2, 1 - q.curvature * e);
+    return { s: q.s + clamp(along, -DS, DS), e };
+  }
+
+  /** World position of a point `e` metres right of the centre line. */
+  point(s: number, e: number): { x: number; y: number; z: number } {
+    const q = this.at(s);
+    return { x: q.x - Math.sin(q.heading) * e, y: q.y, z: q.z + Math.cos(q.heading) * e };
+  }
+}
+
+function blur(values: number[], half: number): number[] {
+  const n = values.length;
+  const sum = [0];
+  for (const v of values) sum.push(sum[sum.length - 1]! + v);
+  return values.map((_, i) => {
+    const a = Math.max(0, i - half);
+    const b = Math.min(n, i + half + 1);
+    return (sum[b]! - sum[a]!) / (b - a);
+  });
+}
+
+/**
+ * How far one side of the biscuit sinks into the waffle, from the real pocket shape:
+ * a round rim resting across the ridges either side of a pocket.
+ */
+export function pocketSink(s: number, e: number, depth: number): number {
+  if (depth <= 0) return 0;
+  const { waffleRidge: ridge, wafflePitch: pitch } = tuning.track;
+  const toRidge = (u: number): number => Math.max(0, Math.abs(u - Math.round(u / pitch) * pitch) - ridge / 2);
+  const r = tuning.wheel.radius;
+  const half = (pitch - ridge) / 2;
+  const along = toRidge(s);
+  // The rim pivots over the nearer ridge edge, so it is lowest in the middle of the pocket.
+  const sink = Math.min(depth, r - Math.sqrt(r * r - Math.min(along, half) ** 2));
+  // Ridges running along the track hold the rim up, with a 4 cm rounded shoulder.
+  return sink * clamp(toRidge(e) / 0.04, 0, 1);
+}

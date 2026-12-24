@@ -1,0 +1,187 @@
+/** The biscuit and the mouse: two linked bodies moving over a track. No three.js here. */
+import { clamp, rad } from './math.ts';
+import { muscleTorque, stepLean, yawRateFor } from './balance.ts';
+import { pocketSink } from './track.ts';
+import type { Track } from './track.ts';
+import { tuning } from './tuning.ts';
+import type { AssistMode } from './tuning.ts';
+
+export interface RiderInput {
+  /** -1 (left) to 1 (right). */
+  lean: number;
+  /** -1 (brake) to 1 (speed up). */
+  throttle: number;
+  /** True only on the step the hop was pressed. */
+  hop: boolean;
+}
+export const NO_INPUT: RiderInput = { lean: 0, throttle: 0, hop: false };
+
+export type FallCause = 'balance' | 'edge' | 'gap' | 'lip';
+
+export interface Rider {
+  x: number;
+  y: number;
+  z: number;
+  psi: number;
+  /** Speed along the ground, and sideways slide to the right. */
+  v: number;
+  slip: number;
+  vy: number;
+  /** Mouse lean. */
+  phi: number;
+  w: number;
+  /** Biscuit lean. It is sprung to the mouse, and the ground pushes it first. */
+  tilt: number;
+  tiltRate: number;
+  groundTilt: number;
+  wheelAngle: number;
+  grounded: boolean;
+  /** Seconds since the biscuit last touched the track. */
+  sinceGround: number;
+  hopped: boolean;
+  hopBuffer: number;
+  s: number;
+  e: number;
+  /** Visible sink into waffle pockets. */
+  sink: number;
+  /** Downward speed at the last landing, for squash and sound. */
+  impact: number;
+  landings: number;
+}
+
+export function spawnRider(track: Track, s: number, speed: number): Rider {
+  const q = track.at(s);
+  return {
+    x: q.x, y: q.y, z: q.z, psi: q.heading,
+    v: speed, slip: 0, vy: 0,
+    phi: 0, w: 0, tilt: 0, tiltRate: 0, groundTilt: 0, wheelAngle: 0,
+    grounded: true, sinceGround: 0, hopped: false, hopBuffer: 0,
+    s, e: 0, sink: 0, impact: 0, landings: 0,
+  };
+}
+
+function driveAccel(v: number, throttle: number): number {
+  const t = tuning.speed;
+  if (throttle < -0.02) return v > 0 ? t.brake * throttle : 0;
+  const target = t.cruise + (t.top - t.cruise) * Math.max(0, throttle);
+  return clamp(t.response * (target - v), -t.coast, t.accel);
+}
+
+/** Moves the rider one step. Returns why they fell, or null if still riding. */
+export function stepRider(
+  r: Rider,
+  input: RiderInput,
+  track: Track,
+  mode: AssistMode,
+  dt: number,
+): FallCause | null {
+  const b = tuning.balance;
+  const g = b.gravity;
+  const assist = tuning.assist[mode];
+  const here = track.at(r.s);
+  const surface = tuning.surfaces[here.surface];
+
+  r.hopBuffer = input.hop ? tuning.hop.buffer : Math.max(0, r.hopBuffer - dt);
+  r.sinceGround = r.grounded ? 0 : r.sinceGround + dt;
+
+  if (r.hopBuffer > 0 && !r.hopped && (r.grounded || r.sinceGround <= tuning.hop.coyote)) {
+    r.vy = Math.max(0, r.grounded ? here.grade * r.v : 0) + Math.sqrt(2 * g * tuning.hop.height);
+    r.grounded = false;
+    r.hopped = true;
+    r.hopBuffer = 0;
+  }
+
+  if (r.grounded) {
+    const maxPush = surface.grip * g;
+    let along = driveAccel(r.v, input.throttle);
+    along = clamp(along, -maxPush, maxPush);
+    along -= g * here.grade * tuning.speed.slope + surface.drag * r.v;
+    r.v = Math.max(0, r.v + along * dt);
+
+    const yaw = yawRateFor(r.phi, r.v);
+    // With full grip this is exactly v * yaw, which is the spec's model.
+    const side = clamp(r.v * yaw - r.slip / 0.08, -maxPush, maxPush);
+    r.slip += (side - r.v * yaw) * dt;
+    r.psi += yaw * dt;
+    stepLean(r, r.v, input.lean, assist, side, dt);
+  } else {
+    // In the air nothing tips the mouse further. It keeps its lean and can shift a little.
+    const push = Math.abs(input.lean) > 0.02 ? tuning.hop.airControl * muscleTorque(r, r.v, input.lean, 0) : 0;
+    r.w += (push - b.damping * r.w) * dt;
+    r.phi += r.w * dt;
+    r.vy -= g * dt;
+  }
+
+  const c = Math.cos(r.psi);
+  const n = Math.sin(r.psi);
+  r.x += (r.v * c - r.slip * n) * dt;
+  r.z += (r.v * n + r.slip * c) * dt;
+  const wasSolid = here.solid && Math.abs(r.e) <= here.width / 2;
+  const at = track.locate(r.x, r.z, r.s);
+  r.s = at.s;
+  r.e = at.e;
+  r.wheelAngle += (r.v / tuning.wheel.radius) * dt;
+
+  const q = track.at(r.s);
+  const supported = q.solid && Math.abs(r.e) <= q.width / 2 + 0.03;
+  const floor = q.y;
+
+  if (r.grounded) {
+    const free = r.y + r.vy * dt - 0.5 * g * dt * dt;
+    if (!supported || floor < free - 0.03) {
+      r.grounded = false;
+      r.y = free;
+    } else {
+      r.y = floor;
+      r.vy = q.grade * r.v;
+    }
+  } else {
+    r.y += r.vy * dt;
+    if (supported && r.y <= floor && r.vy <= q.grade * r.v) {
+      if (r.y >= floor - tuning.track.stepUp || wasSolid) {
+        const impact = Math.max(0, q.grade * r.v - r.vy);
+        r.w += tuning.hop.landingWobble * impact * Math.sin(r.phi);
+        r.y = floor;
+        r.vy = q.grade * r.v;
+        r.grounded = true;
+        r.hopped = false;
+        r.impact = impact;
+        r.landings++;
+      } else {
+        return 'lip';
+      }
+    }
+  }
+
+  stepBiscuit(r, r.grounded ? tuning.surfaces[q.surface].pocketDepth : 0, dt);
+
+  if (Math.abs(r.phi) > rad(b.fallLeanDeg)) return 'balance';
+  if (!r.grounded && r.y < floor - tuning.track.dropToFall) return q.solid ? 'edge' : 'gap';
+  return null;
+}
+
+/** The ground tips the biscuit, and the biscuit nudges the mouse. */
+function stepBiscuit(r: Rider, pocketDepth: number, dt: number): void {
+  const t = tuning.wheel;
+  const left = pocketSink(r.s, r.e - t.width / 2, pocketDepth);
+  const right = pocketSink(r.s, r.e + t.width / 2, pocketDepth);
+  const groundTilt = Math.atan2(right - left, t.width);
+  r.w += t.bumpKick * (groundTilt - r.groundTilt) * clamp(r.v, 0, 1);
+  r.groundTilt = groundTilt;
+  r.sink = (left + right) / 2;
+  r.tiltRate += (t.stiffness * (r.phi * t.bank + groundTilt - r.tilt) - t.damping * r.tiltRate) * dt;
+  r.tilt += r.tiltRate * dt;
+}
+
+/**
+ * Seconds until a fall if the player changes nothing, or Infinity.
+ * This drives the mouse's body language, so it warns before every kind of fall.
+ */
+export function timeToFall(r: Rider, input: RiderInput, track: Track, mode: AssistMode): number {
+  const ghost: Rider = { ...r };
+  const held: RiderInput = { lean: input.lean, throttle: input.throttle, hop: false };
+  const dt = 1 / 60;
+  const steps = Math.ceil(tuning.fall.warningHorizon / dt);
+  for (let i = 1; i <= steps; i++) if (stepRider(ghost, held, track, mode, dt)) return i * dt;
+  return Infinity;
+}

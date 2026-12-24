@@ -1,0 +1,113 @@
+/** A keyboard-only player with a 0.2 s delay. It uses exactly the inputs a person has. */
+import { clamp, makeRng, rad, wrapAngle } from './math.ts';
+import { maxLeanAt, tightestRadius } from './balance.ts';
+import { stepRider } from './rider.ts';
+import type { Rider, RiderInput } from './rider.ts';
+import type { Run } from './run.ts';
+import { DT, tuning } from './tuning.ts';
+
+const DELAY_STEPS = Math.round(0.2 / DT);
+/** Decisions happen 60 times a second. */
+const THINK_EVERY = 2;
+/** A person cannot tap a key much faster than this. */
+const KEY_HOLD = Math.round(0.06 / DT);
+
+/** Steering habits, found by sweeping S-bends of radius 6 to 14. */
+export const botGains = { look: 0.3, offset: 3, heading: 3, rate: 0.15, deadDeg: 2.5 };
+
+export class Bot {
+  private queue: RiderInput[] = [];
+  private rng: () => number;
+  private lean = 0;
+  private held = 0;
+  private t = 0;
+  private hopNoise = 0;
+  private aimedGap = -1;
+  private decision: RiderInput = { lean: 0, throttle: 0, hop: false };
+  private tick = 0;
+  /** Tightest radius at 0, 0.25, 0.5 ... m/s, worked out once. */
+  private readonly radii = Array.from({ length: 41 }, (_, i) => tightestRadius(i / 4));
+  private readonly phase: number;
+  private readonly pace: number;
+
+  constructor(seed: number) {
+    this.rng = makeRng(seed);
+    this.phase = this.rng() * 100;
+    this.pace = 0.92 + this.rng() * 0.14;
+  }
+
+  reset(): void {
+    this.queue = [];
+    this.lean = 0;
+    this.held = 0;
+  }
+
+  next(run: Run): RiderInput {
+    if (this.tick++ % THINK_EVERY === 0) this.decision = this.decide(run);
+    else this.decision = { ...this.decision, hop: false };
+    this.queue.push(this.decision);
+    return this.queue.length > DELAY_STEPS ? this.queue.shift()! : { lean: 0, throttle: 0, hop: false };
+  }
+
+  /** Where the rider will be once the keys already pressed take effect. People do this without thinking. */
+  private foresee(run: Run): Rider {
+    const ghost = { ...run.rider };
+    for (let i = 0; i + 1 < this.queue.length; i += 2) {
+      const a = this.queue[i]!;
+      const input = { ...a, hop: a.hop || this.queue[i + 1]!.hop };
+      if (stepRider(ghost, input, run.track, run.mode, DT * 2)) break;
+    }
+    return ghost;
+  }
+
+  private decide(run: Run): RiderInput {
+    const r = this.foresee(run);
+    const track = run.track;
+    this.t += DT * THINK_EVERY;
+    const v = Math.max(r.v, 1);
+    // Nobody judges position perfectly: the aim drifts by up to 15 cm.
+    const drift = 0.1 * Math.sin(this.t * 1.3 + this.phase) + 0.05 * Math.sin(this.t * 3.1 + this.phase * 2);
+
+    const q = track.at(r.s);
+    const ahead = track.at(r.s + v * botGains.look);
+    const e = r.e + drift;
+    const heading = wrapAngle(r.psi - q.heading);
+    const curve = ahead.curvature - (botGains.offset * e) / (v * v + 4) - (botGains.heading * heading) / v;
+    const b = tuning.balance;
+    const x = clamp(v / b.rightingFullSpeed, 0, 1);
+    const k = b.rightingGain * x * x * (3 - 2 * x);
+    const limit = maxLeanAt(v);
+    const want = clamp(Math.atan((curve * v * Math.max(v, b.minYawSpeed)) / Math.max(0.05, k * b.gravity)), -limit, limit);
+    const error = want - (r.phi + botGains.rate * r.w);
+    const key = Math.abs(error) > rad(botGains.deadDeg) ? Math.sign(error) : 0;
+    if (this.held <= 0 && key !== this.lean) {
+      this.lean = key;
+      this.held = KEY_HOLD;
+    }
+    this.held -= THINK_EVERY;
+
+    let target = tuning.speed.cruise * this.pace;
+    for (let d = 0; d < 9; d += 0.5) {
+      const p = track.at(r.s + d);
+      target = Math.min(target, Math.max(p.speed * this.pace, 2.5));
+      if (Math.abs(p.curvature) > 0.02) {
+        while (target > 2.5 && this.radii[Math.round(target * 4)]! * 1.25 > 1 / Math.abs(p.curvature)) target -= 0.25;
+      }
+      if (p.width < 2) target = Math.min(target, 4.5 * this.pace);
+    }
+    const throttle = r.v > target + 0.5 ? -1 : r.v < target - 1.6 ? 1 : 0;
+
+    let hop = false;
+    const gap = track.gaps.find((g) => g.to > r.s);
+    if (gap && gap.from !== this.aimedGap) {
+      const takeoff = gap.from - 0.7 + this.hopNoise;
+      if (r.s >= takeoff && r.grounded) {
+        hop = true;
+        this.aimedGap = gap.from;
+        this.hopNoise = (this.rng() - 0.5) * 0.6;
+      }
+    }
+    if (gap && r.s < this.aimedGap - 4) this.aimedGap = -1;
+    return { lean: this.lean, throttle, hop };
+  }
+}

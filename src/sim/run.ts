@@ -1,0 +1,88 @@
+/** One attempt at a track: clock, lanterns, falls and respawns. */
+import { NO_INPUT, spawnRider, stepRider, timeToFall } from './rider.ts';
+import type { FallCause, Rider, RiderInput } from './rider.ts';
+import type { Track } from './track.ts';
+import { DT, tuning } from './tuning.ts';
+import type { AssistMode } from './tuning.ts';
+
+export interface Fall {
+  cause: FallCause;
+  s: number;
+  /** Clock time of the fall. */
+  at: number;
+  /** Seconds the mouse had been visibly in trouble. */
+  warning: number;
+}
+export type RunPhase = 'riding' | 'down' | 'finished';
+
+export class Run {
+  rider: Rider;
+  phase: RunPhase = 'riding';
+  time = 0;
+  lantern: number;
+  readonly falls: Fall[] = [];
+  /** 0 calm, 1 about to fall. */
+  danger = 0;
+  warningFor = 0;
+  /** Counts up on every respawn so the renderer knows to cut, not glide. */
+  spawns = 0;
+  phaseTime = 0;
+  private tick = 0;
+  readonly track: Track;
+  mode: AssistMode;
+
+  constructor(track: Track, mode: AssistMode = 'classic') {
+    this.track = track;
+    this.mode = mode;
+    this.lantern = track.lanterns[0] ?? 0.5;
+    this.rider = spawnRider(track, this.lantern, tuning.speed.spawn);
+  }
+
+  step(input: RiderInput): void {
+    this.phaseTime += DT;
+    if (this.phase === 'down') {
+      this.time += DT;
+      if (this.phaseTime >= tuning.fall.respawnDelay) this.respawn();
+      return;
+    }
+    const cause = stepRider(this.rider, this.phase === 'finished' ? { ...NO_INPUT, throttle: -0.35 } : input, this.track, this.mode, DT);
+    if (this.phase === 'finished') return;
+    this.time += DT;
+    if (cause) {
+      this.falls.push({ cause, s: this.rider.s, at: this.time, warning: this.warningFor });
+      this.setPhase('down');
+      this.danger = 1;
+      return;
+    }
+    if (this.tick++ % 4 === 0) {
+      const t = timeToFall(this.rider, input, this.track, this.mode);
+      this.danger = Number.isFinite(t) ? Math.min(1, 0.25 + (tuning.fall.warningHorizon - t) / 0.7) : 0;
+    }
+    this.warningFor = this.danger > 0 ? this.warningFor + DT : 0;
+    for (const s of this.track.lanterns) if (this.rider.s >= s && s > this.lantern) this.lantern = s;
+    if (this.rider.s >= this.track.finish) {
+      this.setPhase('finished');
+      this.danger = 0;
+    }
+  }
+
+  respawn(): void {
+    this.rider = spawnRider(this.track, this.lantern, tuning.speed.spawn);
+    this.danger = 0;
+    this.warningFor = 0;
+    this.spawns++;
+    this.setPhase('riding');
+  }
+
+  restart(): void {
+    this.lantern = this.track.lanterns[0] ?? 0.5;
+    this.time = 0;
+    this.falls.length = 0;
+    this.respawn();
+  }
+
+  private setPhase(phase: RunPhase): void {
+    this.phase = phase;
+    this.phaseTime = 0;
+  }
+}
