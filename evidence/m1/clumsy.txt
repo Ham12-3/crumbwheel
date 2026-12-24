@@ -1,0 +1,3 @@
+cosy: 566 falls, 9 with under 0.5 s warning, median 0.90s; edge 563 (shortest 0.36s), balance 3 (shortest 0.41s)
+classic: 710 falls, 3 with under 0.5 s warning, median 1.29s; edge 557 (shortest 0.46s), balance 153 (shortest 0.40s)
+pure: 820 falls, 1 with under 0.5 s warning, median 1.47s; balance 347 (shortest 0.53s), edge 473 (shortest 0.49s)

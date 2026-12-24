@@ -1,0 +1,4 @@
+Apple M6, headless Chrome with GPU
+WebGPU 2560x1440, whole level: 60 fps average, 16.7 ms; worst 1% 17.7 ms; script 0.8 ms; 115 draws, 92k triangles; 3763 frames at 2560px wide; falls 0
+WebGPU 2560x1440, no 60 fps cap: 1361 fps average, 0.7 ms; worst 1% 6.5 ms; script 0.6 ms; 129 draws, 210k triangles; 10900 frames at 2560px wide; falls 0
+WebGL 2 1920x1080: 60 fps average, 16.7 ms; worst 1% 16.8 ms; script 0.6 ms; 129 draws, 210k triangles; 481 frames at 1920px wide; falls 0

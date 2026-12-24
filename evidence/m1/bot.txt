@@ -1,0 +1,23 @@
+M1 test track: 330 m, classic, bot delay 0.2 s
+run  1  finished  64.2s  falls 0  widest 0.22m  
+run  2  finished  63.8s  falls 0  widest 0.18m  
+run  3  finished  64.2s  falls 0  widest 0.23m  
+run  4  finished  63.8s  falls 0  widest 0.18m  
+run  5  finished  63.4s  falls 0  widest 0.24m  
+run  6  finished  64.2s  falls 0  widest 0.27m  
+run  7  finished  64.1s  falls 0  widest 0.28m  
+run  8  finished  63.5s  falls 0  widest 0.26m  
+run  9  finished  63.4s  falls 0  widest 0.20m  
+run 10  finished  63.4s  falls 0  widest 0.23m  
+run 11  finished  63.6s  falls 0  widest 0.24m  
+run 12  finished  64.1s  falls 0  widest 0.19m  
+run 13  finished  63.7s  falls 0  widest 0.20m  
+run 14  finished  63.7s  falls 0  widest 0.24m  
+run 15  finished  63.7s  falls 0  widest 0.22m  
+run 16  finished  64.0s  falls 0  widest 0.23m  
+run 17  finished  64.0s  falls 0  widest 0.19m  
+run 18  finished  63.5s  falls 0  widest 0.30m  
+run 19  finished  63.8s  falls 0  widest 0.28m  
+run 20  finished  63.7s  falls 0  widest 0.26m  
+
+20/20 finished, 0 falls in total, mouse uneasy 1% of the time (1276s simulated)

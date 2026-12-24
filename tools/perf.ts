@@ -1,0 +1,25 @@
+/** Frame times while the bot rides. Runs one job at a time so they do not disturb each other. Needs `npm run dev`. */
+import { cpus } from 'node:os';
+import { wait, withChrome } from './chrome.ts';
+
+const jobs = [
+  { name: 'WebGPU 2560x1440, whole level', path: '/?bot=1', size: [2560, 1440], seconds: 0, flags: [] },
+  { name: 'WebGPU 2560x1440, no 60 fps cap', path: '/?bot=2', size: [2560, 1440], seconds: 8, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] },
+  { name: 'WebGL 2 1920x1080', path: '/?webgl&bot=1', size: [1920, 1080], seconds: 8, flags: [] },
+] as const;
+console.log(`${cpus()[0]?.model}, headless Chrome with GPU`);
+for (const j of jobs) {
+  await withChrome(async (page) => {
+    await page.open(j.path, j.size[0], j.size[1]);
+    await wait(1500);
+    await page.js('crumbwheel.frames.length = 0; crumbwheel.cost.length = 0');
+    if (j.seconds) await wait(j.seconds * 1000);
+    else while ((await page.js<string>('crumbwheel.run.phase')) !== 'finished') await wait(500);
+    const r = await page.js<{ n: number; mean: number; worst: number; cpu: number; draws: number; tris: number; w: number; falls: number }>(`(() => {
+      const f = [...crumbwheel.frames].sort((a, b) => b - a), c = crumbwheel.cost, info = crumbwheel.renderer.info.render;
+      const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+      return { n: f.length, mean: avg(f), worst: avg(f.slice(0, Math.max(1, Math.ceil(f.length / 100)))), cpu: avg(c), draws: info.drawCalls, tris: info.triangles, w: crumbwheel.canvas.width, falls: crumbwheel.run.falls.length };
+    })()`);
+    console.log(`${j.name}: ${(1000 / r.mean).toFixed(0)} fps average, ${r.mean.toFixed(1)} ms; worst 1% ${r.worst.toFixed(1)} ms; script ${r.cpu.toFixed(1)} ms; ${r.draws} draws, ${(r.tris / 1000).toFixed(0)}k triangles; ${r.n} frames at ${r.w}px wide; falls ${r.falls}`);
+  }, 90, [...j.flags]);
+}

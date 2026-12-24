@@ -9,7 +9,7 @@ const make = (pieces: Piece[], width: number): Track => new Track('test', pieces
 
 describe('bot with a 0.2 s delay, keys only', () => {
   const cases = [6, 8, 10, 14].flatMap((radius) => [2, 3, 4, 5, 6, 7].map((v) => ({ radius, v })));
-  it.each(cases.filter((c) => c.radius > tightestRadius(c.v) * 1.3))(
+  it.each(cases.filter((c) => c.radius > tightestRadius(c.v) * 1.2))(
     'S-bends of radius $radius at $v m/s stay within 1.1 m',
     ({ radius, v }) => {
       const bend = { radius, ease: 5 };

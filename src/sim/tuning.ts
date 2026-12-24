@@ -51,6 +51,8 @@ export const tuning = {
     coyote: 0.12,
     /** Share of the mouse's muscle that still works in the air. */
     airControl: 0.35,
+    /** How quickly the mouse steadies its spin in the air. The lean itself carries through. */
+    airDamping: 4,
     /** How strongly a leaning landing turns into a wobble. */
     landingWobble: 0.5,
   },
@@ -84,6 +86,12 @@ export const tuning = {
     respawnDelay: 0.7,
     /** The mouse looks this far ahead for trouble. */
     warningHorizon: 0.9,
+    /** One key change from leaving the track within this time also counts as trouble. */
+    edgeHorizon: 0.65,
+    /** The same for losing balance by braking hard. */
+    brakeHorizon: 0.65,
+    /** Seconds the mouse takes to calm down again. */
+    calmDown: 0.5,
   },
   camera: {
     distance: 4.6,

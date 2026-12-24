@@ -105,9 +105,9 @@ export function stepRider(
     r.psi += yaw * dt;
     stepLean(r, r.v, input.lean, assist, side, dt);
   } else {
-    // In the air nothing tips the mouse further. It keeps its lean and can shift a little.
+    // In the air nothing tips the mouse. It keeps its lean, steadies its spin and can shift a little.
     const push = Math.abs(input.lean) > 0.02 ? tuning.hop.airControl * muscleTorque(r, r.v, input.lean, 0) : 0;
-    r.w += (push - b.damping * r.w) * dt;
+    r.w += (push - tuning.hop.airDamping * r.w) * dt;
     r.phi += r.w * dt;
     r.vy -= g * dt;
   }
@@ -173,15 +173,35 @@ function stepBiscuit(r: Rider, pocketDepth: number, dt: number): void {
   r.tilt += r.tiltRate * dt;
 }
 
+function fallWithin(r: Rider, lean: number, throttle: number, track: Track, mode: AssistMode, seconds: number): { t: number; cause: FallCause } | null {
+  const ghost: Rider = { ...r };
+  const held: RiderInput = { lean, throttle, hop: false };
+  const dt = 1 / 60;
+  const steps = Math.ceil(seconds / dt);
+  for (let i = 1; i <= steps; i++) {
+    const cause = stepRider(ghost, held, track, mode, dt);
+    if (cause) return { t: i * dt, cause };
+  }
+  return null;
+}
+
 /**
- * Seconds until a fall if the player changes nothing, or Infinity.
- * This drives the mouse's body language, so it warns before every kind of fall.
+ * Seconds until a likely fall, or Infinity. This drives the mouse's body language.
+ * It looks at what happens if the player changes nothing, and also at how close they are
+ * to toppling or leaving the track if they let go or press the other way.
  */
 export function timeToFall(r: Rider, input: RiderInput, track: Track, mode: AssistMode): number {
-  const ghost: Rider = { ...r };
-  const held: RiderInput = { lean: input.lean, throttle: input.throttle, hop: false };
-  const dt = 1 / 60;
-  const steps = Math.ceil(tuning.fall.warningHorizon / dt);
-  for (let i = 1; i <= steps; i++) if (stepRider(ghost, held, track, mode, dt)) return i * dt;
-  return Infinity;
+  const f = tuning.fall;
+  let soonest = fallWithin(r, input.lean, input.throttle, track, mode, f.warningHorizon)?.t ?? Infinity;
+  const side = Math.sign(r.phi) || 1;
+  for (const lean of [0, side]) {
+    if (lean === input.lean) continue;
+    const slip = fallWithin(r, lean, input.throttle, track, mode, f.warningHorizon);
+    if (slip && (slip.cause === 'balance' || slip.t <= f.edgeHorizon)) soonest = Math.min(soonest, slip.t);
+  }
+  if (r.grounded && input.throttle > -1) {
+    const slip = fallWithin(r, 0, -1, track, mode, f.brakeHorizon);
+    if (slip?.cause === 'balance') soonest = Math.min(soonest, slip.t);
+  }
+  return soonest;
 }

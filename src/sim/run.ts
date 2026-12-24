@@ -54,9 +54,11 @@ export class Run {
       this.danger = 1;
       return;
     }
+    // Alarm rises at once and fades, so the mouse never flickers between calm and scared.
+    this.danger = Math.max(0, this.danger - DT / tuning.fall.calmDown);
     if (this.tick++ % 4 === 0) {
       const t = timeToFall(this.rider, input, this.track, this.mode);
-      this.danger = Number.isFinite(t) ? Math.min(1, 0.25 + (tuning.fall.warningHorizon - t) / 0.7) : 0;
+      if (Number.isFinite(t)) this.danger = Math.max(this.danger, Math.min(1, 0.25 + (tuning.fall.warningHorizon - t) / 0.7));
     }
     this.warningFor = this.danger > 0 ? this.warningFor + DT : 0;
     for (const s of this.track.lanterns) if (this.rider.s >= s && s > this.lantern) this.lantern = s;
