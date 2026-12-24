@@ -6,7 +6,6 @@ import type { Rider, RiderInput } from './rider.ts';
 import type { Run } from './run.ts';
 import { DT, tuning } from './tuning.ts';
 
-const DELAY_STEPS = Math.round(0.2 / DT);
 /** Decisions happen 60 times a second. */
 const THINK_EVERY = 2;
 /** A person cannot tap a key much faster than this. */
@@ -29,8 +28,14 @@ export class Bot {
   private readonly radii = Array.from({ length: 41 }, (_, i) => tightestRadius(i / 4));
   private readonly phase: number;
   private readonly pace: number;
+  private aim = 0;
+  private readonly delay: number;
+  private readonly greedy: boolean;
 
-  constructor(seed: number) {
+  /** `delay` is the reaction time in seconds. A `greedy` bot also steers for sugar crystals. */
+  constructor(seed: number, options: { delay?: number; greedy?: boolean } = {}) {
+    this.delay = Math.round((options.delay ?? 0.2) / DT);
+    this.greedy = options.greedy ?? false;
     this.rng = makeRng(seed);
     this.phase = this.rng() * 100;
     this.pace = 0.92 + this.rng() * 0.14;
@@ -46,7 +51,7 @@ export class Bot {
     if (this.tick++ % THINK_EVERY === 0) this.decision = this.decide(run);
     else this.decision = { ...this.decision, hop: false };
     this.queue.push(this.decision);
-    return this.queue.length > DELAY_STEPS ? this.queue.shift()! : { lean: 0, throttle: 0, hop: false };
+    return this.queue.length > this.delay ? this.queue.shift()! : { lean: 0, throttle: 0, hop: false };
   }
 
   /** Where the rider will be once the keys already pressed take effect. People do this without thinking. */
@@ -70,7 +75,10 @@ export class Bot {
 
     const q = track.at(r.s);
     const ahead = track.at(r.s + v * botGains.look);
-    const e = r.e + drift;
+    // Drift over to the next crystal within reach, then back to the middle.
+    const sweet = this.greedy ? track.crystals.find((c, i) => c.s > r.s && c.s < r.s + 9 && !run.crystals.has(i)) : undefined;
+    this.aim += clamp((sweet?.e ?? 0) - this.aim, -1.6 * DT * THINK_EVERY, 1.6 * DT * THINK_EVERY);
+    const e = r.e + drift - this.aim;
     const heading = wrapAngle(r.psi - q.heading);
     const curve = ahead.curvature - (botGains.offset * e) / (v * v + 4) - (botGains.heading * heading) / v;
     const b = tuning.balance;

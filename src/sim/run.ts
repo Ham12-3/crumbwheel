@@ -21,6 +21,8 @@ export class Run {
   time = 0;
   lantern: number;
   readonly falls: Fall[] = [];
+  /** Which of the track's crystals have been picked up. They stay picked up after a fall. */
+  readonly crystals = new Set<number>();
   /** 0 calm, 1 about to fall. */
   danger = 0;
   warningFor = 0;
@@ -61,6 +63,7 @@ export class Run {
       if (Number.isFinite(t)) this.danger = Math.max(this.danger, Math.min(1, 0.25 + (tuning.fall.warningHorizon - t) / 0.7));
     }
     this.warningFor = this.danger > 0 ? this.warningFor + DT : 0;
+    this.collect();
     for (const s of this.track.lanterns) if (this.rider.s >= s && s > this.lantern) this.lantern = s;
     if (this.rider.s >= this.track.finish) {
       this.setPhase('finished');
@@ -80,7 +83,17 @@ export class Run {
     this.lantern = this.track.lanterns[0] ?? 0.5;
     this.time = 0;
     this.falls.length = 0;
+    this.crystals.clear();
     this.respawn();
+  }
+
+  private collect(): void {
+    const r = this.rider;
+    const { reach, height } = tuning.crystal;
+    this.track.crystals.forEach((c, i) => {
+      if (Math.abs(c.s - r.s) > reach || Math.abs(c.e - r.e) > reach || r.y - c.y > height || this.crystals.has(i)) return;
+      this.crystals.add(i);
+    });
   }
 
   private setPhase(phase: RunPhase): void {

@@ -19,6 +19,8 @@ export interface Piece {
   /** Fastest speed this piece is meant to be ridden at. */
   speed?: number;
   name?: string;
+  /** Sugar crystals laid along this piece: how many, and how far right of centre the line starts and ends. */
+  crystals?: { count: number; from: number; to?: number };
 }
 
 export interface TrackSample {
@@ -41,6 +43,12 @@ export interface Located {
   e: number;
 }
 
+export interface Crystal extends Located {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export const DS = 0.1;
 
 export class Track {
@@ -48,6 +56,7 @@ export class Track {
   readonly samples: TrackSample[] = [];
   readonly lanterns: number[] = [];
   readonly gaps: { from: number; to: number }[] = [];
+  readonly crystals: Crystal[] = [];
   readonly marks: Record<string, { from: number; to: number }> = {};
   readonly length: number;
   readonly finish: number;
@@ -60,6 +69,7 @@ export class Track {
     const surface: SurfaceName[] = [];
     const solid: boolean[] = [];
     const speed: number[] = [];
+    const sweets: Located[] = [];
     for (const p of pieces) {
       const from = curvature.length;
       const k = p.radius ? Math.sign(p.angle ?? 0) / p.radius : 0;
@@ -80,6 +90,16 @@ export class Track {
       const to = curvature.length;
       if (p.gap) this.gaps.push({ from: from * DS, to: to * DS });
       if (p.lantern) this.lanterns.push(from * DS + 1);
+      if (p.crystals) {
+        const { count, from: a, to: b = a } = p.crystals;
+        // They sit where two ridges cross, so they never sink into a pocket.
+        const pitch = tuning.track.wafflePitch;
+        const snap = (u: number): number => Math.round(u / pitch) * pitch;
+        for (let i = 0; i < count; i++) {
+          const t = (i + 0.5) / count;
+          sweets.push({ s: snap((from + (to - from) * t) * DS), e: snap(lerp(a, b, t)) });
+        }
+      }
       if (p.name) this.marks[p.name] = { from: from * DS, to: to * DS };
     }
     const g = blur(grade, 20);
@@ -100,6 +120,7 @@ export class Track {
       y += g[i]! * DS;
       heading += curvature[i]! * DS;
     }
+    for (const c of sweets) this.crystals.push({ ...c, ...this.point(c.s, c.e) });
     this.length = this.samples.length * DS;
     this.finish = this.marks.finish?.from ?? this.length - 6;
   }

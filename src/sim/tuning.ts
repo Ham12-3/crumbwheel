@@ -93,6 +93,11 @@ export const tuning = {
     /** Seconds the mouse takes to calm down again. */
     calmDown: 0.5,
   },
+  crystal: {
+    /** How close the middle of the biscuit has to pass, and how low. */
+    reach: 0.42,
+    height: 0.6,
+  },
   camera: {
     distance: 4.6,
     height: 2.7,
