@@ -18,7 +18,8 @@ const SURFACE_GREY: Record<SurfaceName, { color: number; roughness: number }> = 
 
 export interface World {
   group: THREE.Group;
-  lanterns: { s: number; position: THREE.Vector3; lamp: THREE.MeshStandardNodeMaterial; post: THREE.MeshStandardNodeMaterial }[];
+  lanterns: { s: number; position: THREE.Vector3; light: (on: number) => void; fade: (opacity: number) => void }[];
+  update?: (dt: number, x: number, z: number, lantern: number) => void;
 }
 
 /** A ribbon following the centre line from sample i to j, between two side offsets. */
@@ -159,7 +160,11 @@ export function buildWorld(track: Track): World {
     const postMat = new THREE.MeshStandardNodeMaterial({ color: 0x4a5054, roughness: 0.8, transparent: true });
     const lamp = new THREE.MeshStandardNodeMaterial({ color: 0x6b6f72, roughness: 0.6, emissive: 0xffc873, emissiveIntensity: 0, transparent: true });
     for (const mesh of [add(postShape, postMat), add(lampShape, lamp)]) mesh.position.set(p.x, p.y, p.z);
-    return { s, position: new THREE.Vector3(p.x, p.y + 1.4, p.z), lamp, post: postMat };
+    return {
+      s, position: new THREE.Vector3(p.x, p.y + 1.4, p.z),
+      light: (on) => (lamp.emissiveIntensity = on * 1.6),
+      fade: (o) => (lamp.opacity = postMat.opacity = o),
+    };
   });
 
   // Finish line: a simple arch.

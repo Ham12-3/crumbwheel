@@ -12,6 +12,13 @@ import { RideCamera, fadeBlockers } from './camera.ts';
 import { DebugPanel } from './debug.ts';
 import { Input } from './input.ts';
 import { MouseRig } from './mouse.ts';
+import { makeMouseArt } from './art/body.ts';
+import { buildCorner } from './art/corner.ts';
+import { loadAssets } from './art/assets.ts';
+import { makeFog, makeLight } from './art/light.ts';
+import { makeMaterials } from './art/materials.ts';
+import { makePost } from './art/post.ts';
+import { AutoScale, pickQuality } from './art/quality.ts';
 import { SCENES, contactSheet } from './shots.ts';
 import { Tumbles } from './tumble.ts';
 import { blendPose } from './view.ts';
@@ -19,40 +26,58 @@ import type { Pose } from './view.ts';
 import { buildWorld } from './world.ts';
 
 const query = new URLSearchParams(location.search);
-const trackId = query.get('track') ?? 'm1';
-const track = TRACKS[(trackId in TRACKS ? trackId : 'm1') as TrackId]();
+const trackId = query.get('track') ?? 'corner';
+const track = TRACKS[(trackId in TRACKS ? trackId : 'corner') as TrackId]();
 const mode = query.get('mode');
 const run = new Run(track, (['cosy', 'classic', 'pure'] as string[]).includes(mode ?? '') ? (mode as AssistMode) : 'classic');
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const clock = document.querySelector<HTMLDivElement>('#time')!;
 const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: query.has('webgl') });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.info.autoReset = false;
+await renderer.init();
 
+const quality = pickQuality(query.get('quality'));
+const assets = await loadAssets(renderer);
+const looks = makeMaterials(assets.textures);
+const light = makeLight(assets.textures, quality);
 const scene = new THREE.Scene();
-const sky = new THREE.Color(0xc9cfd4);
-scene.background = sky;
-scene.fog = new THREE.Fog(sky, 25, 130);
-scene.add(new THREE.HemisphereLight(0xe8eef4, 0x8a857e, 1.7));
-const sun = new THREE.DirectionalLight(0xffffff, 2.6);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.03;
-scene.add(sun, sun.target);
+scene.add(light.dome, light.sun, light.sun.target);
+light.bake(renderer, scene);
+(scene as THREE.Scene & { fogNode: unknown }).fogNode = makeFog(assets.textures);
 
-const world = buildWorld(track);
-const rig = new MouseRig();
-const tumbles = new Tumbles(track);
+/** ?upto=light|materials|detail shows the picture as it was after each step of building it. */
+const upto = query.get('upto') ?? 'effects';
+const stages = { detail: upto === 'detail' || upto === 'effects', effects: upto === 'effects' };
+const world = track.name === 'Sunrise corner' ? buildCorner(track, assets, looks, stages) : buildWorld(track);
+const mouseArt = makeMouseArt(assets, looks, quality);
+const rig = new MouseRig(mouseArt);
+const tumbles = new Tumbles(track, mouseArt);
 scene.add(world.group, rig.root, tumbles.group);
-const blockers = world.lanterns.map((l) => ({ position: l.position, materials: [l.lamp, l.post] }));
+if (upto === 'light') {
+  const clay = new THREE.MeshStandardNodeMaterial({ color: 0x9a958e, roughness: 0.9 });
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && o !== light.dome) {
+      if (m.material === mouseArt.mats.fur) m.visible = false;
+      else m.material = clay;
+    }
+  });
+}
+const blockers = world.lanterns;
 
 const view = new RideCamera();
 const input = new Input(canvas);
 let bot = query.has('bot') ? new Bot(Number(query.get('bot')) || 1) : null;
+
+const post = makePost(renderer, scene, view.camera, stages.effects ? quality : { ...quality, focus: false });
+const auto = new AutoScale(1000 / 60);
+const draw = (): void => {
+  renderer.info.reset();
+  post.render();
+};
 
 let before: Rider = { ...run.rider };
 let spawns = run.spawns;
@@ -61,10 +86,11 @@ let fallsSeen = 0;
 let pose: Pose = blendPose(before, run.rider, 1, 0, 0);
 
 function resize(): void {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, quality.maxRatio) * auto.scale);
   renderer.setSize(innerWidth, innerHeight, false);
   view.camera.aspect = innerWidth / innerHeight;
   view.camera.updateProjectionMatrix();
+  light.resized();
 }
 addEventListener('resize', resize);
 
@@ -89,7 +115,7 @@ function tick(keys: RiderInput): void {
     landings = r.landings;
     rig.land(r.impact);
   }
-  if (run.falls.length > fallsSeen && tumbles.start(r)) rig.root.visible = false;
+  if (run.falls.length > fallsSeen && tumbles.start(r, rig.snapshot())) rig.root.visible = false;
   fallsSeen = run.falls.length;
 }
 
@@ -106,11 +132,11 @@ function present(alpha: number, dt: number): void {
   }
   if (rig.root.visible) rig.update(pose, dt);
   tumbles.update(dt);
-  for (const l of world.lanterns) l.lamp.emissiveIntensity = l.s <= run.lantern ? 1.6 : 0;
+  for (const l of world.lanterns) l.light(l.s <= run.lantern ? 1 : 0);
+  world.update?.(dt, pose.x, pose.z, run.lantern);
   const target = new THREE.Vector3(pose.x, pose.y + 1.2, pose.z);
   fadeBlockers(view.camera.position, target, blockers);
-  sun.target.position.set(pose.x, pose.y, pose.z);
-  sun.position.set(pose.x - 14, pose.y + 26, pose.z + 11);
+  light.follow(pose.x, pose.y, pose.z);
 }
 
 /** For the pictures: put the rider somewhere exact. */
@@ -182,7 +208,8 @@ function frame(now: number): void {
     debt -= DT;
   }
   present(debt / DT, dt);
-  renderer.render(scene, view.camera);
+  draw();
+  if (!query.has('fixed') && auto.frame(elapsed)) resize();
   cost.push(performance.now() - started);
   if (cost.length > 20000) cost.splice(0, 10000);
   const t = run.time;
@@ -192,19 +219,18 @@ function frame(now: number): void {
   panel.update();
 }
 
-const stageKit = { run, track, stage, advance, tumbles, rad, rig, tick, present, render: () => renderer.render(scene, view.camera), canvas };
+const stageKit = { view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
 export type StageKit = typeof stageKit;
 
 resize();
 const rapierReady = tumbles.load();
-await renderer.init();
 const shot = query.get('shot');
 const sheet = query.get('sheet');
 if (shot && SCENES[shot]) {
   await rapierReady;
   clock.hidden = true;
   SCENES[shot](stageKit);
-  renderer.setAnimationLoop(() => renderer.render(scene, view.camera));
+  renderer.setAnimationLoop(draw);
 } else if (sheet) {
   await rapierReady;
   clock.hidden = true;
@@ -217,7 +243,7 @@ if (shot && SCENES[shot]) {
 document.documentElement.dataset.ready = 'yes';
 Object.assign(window, {
   crumbwheel: {
-    ...stageKit, tuning, view, frames, cost, stats, renderer,
+    ...stageKit, tuning, view, frames, cost, stats, renderer, scene, auto, quality,
     setBot: (seed: number | null) => (bot = seed === null ? null : new Bot(seed)),
   },
 });

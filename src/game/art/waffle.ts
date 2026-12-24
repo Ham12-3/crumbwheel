@@ -1,0 +1,118 @@
+/** Waffle road, built as real pockets from the same pitch and ridges the simulation rides on. */
+import * as THREE from 'three/webgpu';
+import { clamp, makeRng, smoothstep } from '../../sim/math.ts';
+import type { Track } from '../../sim/track.ts';
+import { tuning } from '../../sim/tuning.ts';
+
+export const SLAB_LENGTH = 4;
+export const THICKNESS = 0.44;
+/** Deeper than the 8 cm the wheel can feel. A round rim cannot reach the bottom, so the ride is the same. */
+const DEPTH = 0.21;
+
+const hash2 = (x: number, y: number, seed: number): number => {
+  let n = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed, 1274126177)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+};
+export function noise2(x: number, y: number, seed = 0): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const u = smoothstep(0, 1, x - xi);
+  const v = smoothstep(0, 1, y - yi);
+  const a = hash2(xi, yi, seed) * (1 - u) + hash2(xi + 1, yi, seed) * u;
+  const b = hash2(xi, yi + 1, seed) * (1 - u) + hash2(xi + 1, yi + 1, seed) * u;
+  return (a * (1 - v) + b * v) * 2 - 1;
+}
+
+/** 1 on a ridge, 0 on a pocket floor. */
+function ridgeAt(u: number): number {
+  const { wafflePitch: p, waffleRidge: r } = tuning.track;
+  const d = Math.abs(u - Math.round(u / p) * p);
+  return 1 - smoothstep(r / 2 - 0.012, r / 2 + 0.062, d);
+}
+const STOPS = [0, 0.045, 0.072, 0.12, 0.25, 0.38, 0.4, 0.428, 0.455];
+
+function slab(track: Track, from: number, to: number, seed: number): THREE.BufferGeometry {
+  const pitch = tuning.track.wafflePitch;
+  const rng = makeRng(seed + 11);
+  const baked = 0.25 + rng() * 0.45;
+  // Rows along the road: a rounded lip and a cut face at each end.
+  const rows: [number, number][] = [[from + 0.012, THICKNESS], [from + 0.012, 0.075], [from + 0.022, 0.03], [from + 0.042, 0.008]];
+  for (let k = Math.round(from / pitch); k * pitch < to - 1e-6; k++) for (const o of STOPS) {
+    const s = k * pitch + o;
+    if (s > from + 0.05 && s < to - 0.05) rows.push([s, 0]);
+  }
+  rows.push([to - 0.042, 0.008], [to - 0.022, 0.03], [to - 0.012, 0.075], [to - 0.012, THICKNESS]);
+
+  const position: number[] = [];
+  const color: number[] = [];
+  const st: number[] = [];
+  let columns = 0;
+  const half = track.at((from + to) / 2).width / 2;
+  const inner: number[] = [];
+  const reach = half - 0.17;
+  for (let k = -Math.ceil(half / pitch); k <= half / pitch; k++) for (const o of STOPS) {
+    const e = k * pitch + o;
+    if (Math.abs(e) < reach) inner.push(e);
+  }
+  for (const [s, drop] of rows) {
+    const q = track.at(s);
+    const ragged = (side: number): number =>
+      noise2(s * 1.3, side * 9, 1) * 0.045 + noise2(s * 4.7, side * 9, 2) * 0.03 + noise2(s * 13, side * 9, 3) * 0.014 - Math.max(0, noise2(s * 0.9, side * 5, 4) - 0.55) * 0.3;
+    // [side offset, height below the top, 1 = pale edge, distance walked round the edge]
+    const line: [number, number, number, number][] = [];
+    const rim = (side: number): [number, number, number, number][] => {
+      const w = half + ragged(side);
+      return ([[-0.15, 0.004, 0.25, 0], [-0.1, 0.0, 0.5, 0], [-0.055, 0.012, 0.75, 0], [-0.02, 0.04, 0.95, 0.03], [0, 0.1, 1, 0.09], [0.006, 0.19, 1, 0.18], [-0.012, 0.3, 0.9, 0.29], [-0.05, 0.39, 0.7, 0.39], [-0.12, THICKNESS, 0.5, 0.48]] as const)
+        .map(([o, y, p, a]) => [side * (w + o), y, p, side * a]);
+    };
+    const left = rim(-1).reverse();
+    line.push(...left, ...inner.map((e): [number, number, number, number] => [e, -1, 0, 0]), ...rim(1));
+    columns = line.length;
+    for (const [e, y, pale, walked] of line) {
+      let down = y;
+      let h = 1;
+      const edge = half - Math.abs(e);
+      if (y < 0) {
+        h = Math.max(ridgeAt(s), ridgeAt(e));
+        // Pockets cut off by the edge are shallower, as batter runs out there.
+        const depth = DEPTH * (0.45 + 0.55 * smoothstep(0.3, 0.55, edge)) * (1 + 0.1 * noise2(s * 0.7, e * 0.7, 5));
+        down = depth * (1 - h);
+      }
+      const lump = 0.009 * noise2(s * 3.1, e * 3.1, 6) + 0.006 * noise2(s * 8.3, e * 8.3, 7) - 0.011;
+      const cell = hash2(Math.floor(s / pitch), Math.floor(e / pitch) + 40, 8);
+      down = drop === THICKNESS ? THICKNESS : Math.max(down, drop) - lump * (y > 0.1 ? 1.6 : 1);
+      const x = -Math.sin(q.heading) * e;
+      const z = Math.cos(q.heading) * e;
+      position.push(q.x + x, q.y - down, q.z + z);
+      color.push(h, Math.max(pale, 0.35 * smoothstep(0.34, 0.16, edge)), clamp(baked + (cell - 0.5) * 0.34, 0, 1));
+      // Pocket walls use up texture too, or it would smear down them.
+      const deep = y < 0 ? down : 0;
+      st.push(s + (drop > 0.05 ? drop : 0) + deep, e + walked + deep);
+    }
+  }
+  const index: number[] = [];
+  for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < columns; j++) {
+    const k = (j + 1) % columns;
+    const a = i * columns + j;
+    const b = i * columns + k;
+    index.push(a, b, a + columns, b, b + columns, a + columns);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(st, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+export function buildWaffle(track: Track, material: THREE.Material): THREE.Group {
+  const group = new THREE.Group();
+  for (let s = 0, i = 0; s < track.length - 0.5; s += SLAB_LENGTH, i++) {
+    const mesh = new THREE.Mesh(slab(track, s, Math.min(s + SLAB_LENGTH, Math.floor(track.length / 0.5) * 0.5), i), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}

@@ -6,7 +6,7 @@ import { tuning } from '../sim/tuning.ts';
 import type { Pose } from './view.ts';
 
 export class RideCamera {
-  readonly camera = new THREE.PerspectiveCamera(52, 1, 0.1, 260);
+  readonly camera = new THREE.PerspectiveCamera(52, 1, 0.1, 2600);
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private yaw = 0;
   private height = 0;
@@ -57,13 +57,12 @@ export class RideCamera {
 }
 
 /** Fades anything that comes between the camera and the mouse. */
-export function fadeBlockers(camera: THREE.Vector3, target: THREE.Vector3, blockers: { position: THREE.Vector3; materials: THREE.Material[] }[]): void {
+export function fadeBlockers(camera: THREE.Vector3, target: THREE.Vector3, blockers: { position: THREE.Vector3; fade: (opacity: number) => void }[]): void {
   const line = new THREE.Line3(camera, target);
   const near = new THREE.Vector3();
   for (const b of blockers) {
     line.closestPointToPoint(b.position, true, near);
     const gap = Math.min(Math.hypot(near.x - b.position.x, near.z - b.position.z), camera.distanceTo(b.position) - 0.6);
-    const opacity = clamp((gap - 0.25) / 0.6, 0.12, 1);
-    for (const m of b.materials) m.opacity = opacity;
+    b.fade(clamp((gap - 0.25) / 0.6, 0.12, 1));
   }
 }

@@ -18,7 +18,34 @@ function rideFrom(k: StageKit, s: number, seconds: number): void {
   }
 }
 
+/** Looks at the mouse from anywhere, in the mouse's own directions: forward, up, right. */
+function portrait(k: StageKit, from: [number, number, number], to: [number, number, number], fov: number): void {
+  const cam = k.view.camera;
+  const { x, y, z, psi } = k.run.rider;
+  const at = (p: [number, number, number]): [number, number, number] => [x + Math.cos(psi) * p[0] - Math.sin(psi) * p[2], y + p[1], z + Math.sin(psi) * p[0] + Math.cos(psi) * p[2]];
+  cam.position.set(...at(from));
+  cam.up.set(0, 1, 0);
+  cam.lookAt(...at(to));
+  cam.fov = fov;
+  cam.updateProjectionMatrix();
+}
+
 export const SCENES: Record<string, (k: StageKit) => void> = {
+  // The beauty corner.
+  corner: (k) => rideFrom(k, 4, 0.9),
+  cornerBend: (k) => rideFrom(k, 10, 2),
+  overlook: (k) => rideFrom(k, 22, 1),
+  mouseBack: (k) => (rideFrom(k, 9, 1), portrait(k, [-2.1, 1.75, 0.15], [0, 1.35, 0], 40)),
+  mouseSide: (k) => (rideFrom(k, 9, 1), portrait(k, [0.35, 1.5, 2.5], [0.05, 1.3, 0], 40)),
+  mouseFront: (k) => (rideFrom(k, 9, 1), portrait(k, [2.0, 1.55, -0.9], [0, 1.35, 0], 40)),
+  biscuit: (k) => (rideFrom(k, 7, 0.8), portrait(k, [0.55, 0.75, 1.75], [0, 0.48, 0], 38)),
+  waffle: (k) => (rideFrom(k, 6, 0.3), portrait(k, [1.2, 1.6, 0.9], [3.4, 0, -0.4], 42)),
+  waffleEdge: (k) => (rideFrom(k, 6, 0.3), portrait(k, [2.6, 0.5, -3.4], [4.2, -0.15, -1.6], 40)),
+  roofs: (k) => (rideFrom(k, 14, 0.3), portrait(k, [-6, 5.5, -3], [30, -4, 11], 50)),
+  fog: (k) => (rideFrom(k, 24, 0.3), portrait(k, [0, 3, -3], [40, -9, -42], 46)),
+  slates: (k) => (rideFrom(k, 12, 0.3), portrait(k, [2, 2.5, -2.5], [9, -5, -7], 44)),
+  lantern: (k) => (rideFrom(k, 12, 0.3), portrait(k, [0.6, 1.9, 0.4], [3.2, 1.75, -1.9], 40)),
+  // The grey M1 track.
   start: (k) => rideFrom(k, 3, 0.6),
   bend: (k) => rideFrom(k, mark(k, 'sBend', -6), 2.4),
   gap: (k) => rideFrom(k, mark(k, 'gap', -10), 2.15),

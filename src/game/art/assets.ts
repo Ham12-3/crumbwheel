@@ -1,0 +1,63 @@
+/** Loads the packed models and textures. Everything here was made for this game by the scripts in art/. */
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const TEXTURES = ['biscuit_m', 'biscuit_n', 'crumb_m', 'crumb_n', 'crust_m', 'crust_n', 'fog', 'slate_m', 'slate_n', 'stone_m', 'stone_n', 'wall_m', 'wall_n', 'wood_m', 'wood_n'] as const;
+export type TextureName = (typeof TEXTURES)[number];
+export type Textures = Record<TextureName, THREE.Texture>;
+/** One model: its pieces, each with the name of the material it wants. */
+export type Prop = { geometry: THREE.BufferGeometry; material: string }[];
+export interface Assets {
+  textures: Textures;
+  props: Record<string, Prop>;
+  mouse: { parts: Record<string, Prop>; bones: string[] };
+}
+
+function pieces(root: THREE.Object3D): Record<string, Prop> {
+  const out: Record<string, Prop> = {};
+  for (const child of root.children) {
+    const list: Prop = [];
+    child.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) list.push({ geometry: m.geometry, material: (m.material as THREE.Material).name });
+    });
+    if (list.length) out[child.name] = list;
+  }
+  return out;
+}
+
+export async function loadAssets(renderer: THREE.WebGPURenderer): Promise<Assets> {
+  const base = import.meta.env.BASE_URL;
+  const ktx = new KTX2Loader().setTranscoderPath(`${base}basis/`).detectSupport(renderer);
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [maps, props, mouse] = await Promise.all([
+    Promise.all(TEXTURES.map(async (name) => {
+      const t = await ktx.loadAsync(`${base}textures/${name}.ktx2`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.NoColorSpace;
+      t.anisotropy = 8;
+      return [name, t] as const;
+    })),
+    gltf.loadAsync(`${base}models/props.glb`),
+    gltf.loadAsync(`${base}models/mouse.glb`),
+  ]);
+  ktx.dispose();
+  const parts = pieces(mouse.scene);
+  const kit = pieces(props.scene);
+  // Give every piece the same attributes, so one material can serve several.
+  for (const list of [...Object.values(kit), ...Object.values(parts)]) for (const { geometry: g } of list) {
+    const n = g.getAttribute('position').count;
+    if (!g.getAttribute('color')) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  }
+  let bones: string[] = [];
+  mouse.scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    parts.coat = [{ geometry: m.geometry, material: 'fur' }];
+    bones = m.skeleton.bones.map((b) => b.name);
+  });
+  return { textures: Object.fromEntries(maps) as unknown as Textures, props: kit, mouse: { parts, bones } };
+}

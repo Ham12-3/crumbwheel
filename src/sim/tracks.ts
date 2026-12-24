@@ -32,6 +32,21 @@ export const testTrack = (): Track =>
     { width: 3.8, surface: 'waffle' },
   );
 
+/** M2: the beauty corner. A short waffle road leaving a roof ridge at sunrise. */
+export const cornerTrack = (): Track =>
+  new Track(
+    'Sunrise corner',
+    [
+      { length: 14, lantern: true, name: 'start' },
+      { radius: 14, angle: -30, ease: 5, lantern: true, name: 'corner' },
+      { length: 7, name: 'overlook' },
+      { radius: 14, angle: 30, ease: 5, name: 'back' },
+      { length: 10, lantern: true, name: 'runOut' },
+      { length: 14, name: 'finish' },
+    ],
+    { width: 3.8, surface: 'waffle' },
+  );
+
 /** Every surface in a row, each with a gentle bend. Open with ?track=surfaces */
 export const surfaceTrack = (): Track =>
   new Track(
@@ -51,5 +66,5 @@ export const surfaceTrack = (): Track =>
     { width: 5, surface: 'waffle' },
   );
 
-export const TRACKS = { m1: testTrack, surfaces: surfaceTrack };
+export const TRACKS = { corner: cornerTrack, m1: testTrack, surfaces: surfaceTrack };
 export type TrackId = keyof typeof TRACKS;

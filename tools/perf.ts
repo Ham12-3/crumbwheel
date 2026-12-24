@@ -3,12 +3,13 @@ import { cpus } from 'node:os';
 import { wait, withChrome } from './chrome.ts';
 
 const jobs = [
-  { name: 'WebGPU 2560x1440, whole level', path: '/?bot=1', size: [2560, 1440], seconds: 0, flags: [] },
-  { name: 'WebGPU 2560x1440, no 60 fps cap', path: '/?bot=2', size: [2560, 1440], seconds: 8, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] },
-  { name: 'WebGL 2 1920x1080', path: '/?webgl&bot=1', size: [1920, 1080], seconds: 8, flags: [] },
+  { name: 'High, WebGPU 2560x1440, corner, full size', path: '/?quality=high&fixed&bot=1', size: [2560, 1440], seconds: 0, flags: [] },
+  { name: 'High, WebGL 2 1920x1080, corner', path: '/?quality=high&fixed&webgl&bot=1', size: [1920, 1080], seconds: 8, flags: [] },
+  { name: 'Low settings, WebGPU 1920x1080, corner', path: '/?quality=low&fixed&bot=1', size: [1920, 1080], seconds: 8, flags: [] },
 ] as const;
 console.log(`${cpus()[0]?.model}, headless Chrome with GPU`);
-for (const j of jobs) {
+const pick = process.argv[2];
+for (const j of jobs.filter((q) => !pick || q.name.toLowerCase().includes(pick))) {
   await withChrome(async (page) => {
     await page.open(j.path, j.size[0], j.size[1]);
     await wait(1500);
@@ -23,3 +24,4 @@ for (const j of jobs) {
     console.log(`${j.name}: ${(1000 / r.mean).toFixed(0)} fps average, ${r.mean.toFixed(1)} ms; worst 1% ${r.worst.toFixed(1)} ms; script ${r.cpu.toFixed(1)} ms; ${r.draws} draws, ${(r.tris / 1000).toFixed(0)}k triangles; ${r.n} frames at ${r.w}px wide; falls ${r.falls}`);
   }, 90, [...j.flags]);
 }
+process.exit(process.exitCode ?? 0);

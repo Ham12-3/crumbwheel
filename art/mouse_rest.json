@@ -1,0 +1,15 @@
+{
+  "note": "Rest pose of the mouse. Origin at the hips. x forward, y up, z right. Read by art/blender/mouse.py and src/game/mouse.ts.",
+  "pelvis": [0, 0, 0],
+  "chest": [0.02, 0.3, 0],
+  "head": [0.07, 0.6, 0],
+  "shoulder": [0.09, 0.45, 0.125],
+  "elbow": [0.15, 0.31, 0.185],
+  "wrist": [0.28, 0.25, 0.15],
+  "hip": [-0.02, 0.02, 0.115],
+  "knee": [0.13, -0.06, 0.15],
+  "ankle": [-0.02, -0.205, 0.11],
+  "tail": [-0.19, -0.02, 0],
+  "ear": [-0.01, 0.168, 0.1],
+  "eye": [0.158, 0.118, 0.098]
+}
