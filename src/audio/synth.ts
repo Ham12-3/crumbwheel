@@ -112,7 +112,7 @@ const sounds: Record<string, () => Wave> = {
 const many = (name: string, count: number, make: (rng: () => number, i: number) => Wave): void => {
   for (let i = 0; i < count; i++) sounds[`${name}${i}`] = () => make(makeRng(name.length * 991 + i * 37 + name.charCodeAt(0)), i);
 };
-export const COUNTS = { tap: 6, step: 6, crumb: 6, land: 3, squeak: 5, fall: 3, song: 5, chirp: 4, wafer: 5, crack: 4, snap: 3, thump: 3, gull: 3, flap: 3, ting: 3 } as const;
+export const COUNTS = { tap: 6, step: 6, crumb: 6, land: 3, squeak: 5, fall: 3, song: 5, chirp: 4, wafer: 5, crack: 4, snap: 3, thump: 3, gull: 3, flap: 3, ting: 3, lid: 4, splash: 3 } as const;
 
 // Rolling over a ridge: a soft, bready knock.
 many('tap', COUNTS.tap, (rng) => {
@@ -208,6 +208,38 @@ sounds.swoop = () => finish(filter(noise(1.3, 880), 'band', (t) => 300 + 1500 * 
 many('ting', COUNTS.ting, (rng) => {
   const hz = lerp(2050, 2350, rng());
   return finish(struck(1.1, [[hz, 1, 0.24], [hz * 2.63, 0.42, 0.11], [hz * 0.41, 0.3, 0.06], [hz * 5.1, 0.14, 0.03]], 0.0007), 0.5, 0.0008, 0.25);
+});
+// --- Tea. Glazed china hums as something rolls over it; a lid chatters on its pot; tea falls into tea.
+sounds.china = () => {
+  const x = filter(noise(4, 900), 'band', 1150, 5).map((v) => v * 0.5);
+  const ring = filter(noise(4, 901), 'band', 2430, 14);
+  const grit = crumble(4, () => 60, 902, 1800, 4200);
+  return loop(x.map((v, i) => v + ring[i]! * 0.5 + grit[i]! * 0.12), 1, 0.6);
+};
+many('lid', COUNTS.lid, (rng) => {
+  const hz = lerp(1350, 1720, rng());
+  const x = struck(0.4, [[hz, 1, 0.045], [hz * 1.72, 0.55, 0.03], [hz * 2.9, 0.25, 0.014]], 0.0006);
+  mixIn(x, x.slice(), lerp(0.045, 0.075, rng()), 0.45);
+  return finish(x, 0.5, 0.0008, 0.12);
+});
+sounds.pour = () => {
+  // A steady rush with bubbles in it: each one is a short note that slides up as it closes.
+  const x = filter(filter(noise(5, 910), 'low', 1700, 0.6), 'high', 260).map((v) => v * 0.4);
+  const rng = makeRng(911);
+  for (let t = 0; t < 4.9; t += -Math.log(1 - rng() * 0.999) / 42) {
+    const hz = lerp(330, 1050, rng() ** 1.6);
+    const long = lerp(0.018, 0.05, rng());
+    mixIn(x, voice(long, (u) => hz * (1 + (0.5 * u) / long), (u) => swell(u, long * 0.15, 0, long * 0.8), [0, 0], 912), t, lerp(0.1, 0.5, rng()));
+  }
+  return loop(x, 1, 0.6);
+};
+many('splash', COUNTS.splash, (rng, i) => {
+  const x = filter(noise(0.5, 930 + i), 'band', (t) => lerp(1500, 520, clamp(t / 0.3, 0, 1)), 0.9).map((v, k) => v * swell(k / RATE, 0.008, 0.02, 0.24));
+  for (let k = 0; k < 6; k++) {
+    const hz = lerp(380, 900, rng());
+    mixIn(x, voice(0.05, (u) => hz * (1 + 9 * u), (u) => swell(u, 0.006, 0.004, 0.04), [0, 0], 940 + k), 0.04 + rng() * 0.28, 0.35);
+  }
+  return finish(x, 0.5, 0.003, 0.08);
 });
 sounds.swish = () => finish(filter(noise(0.6, 890), 'band', (t) => 500 + 1100 * swell(t, 0.26, 0.04, 0.28), 1.3).map((v, i) => v * swell(i / RATE, 0.26, 0.04, 0.28)), 0.5, 0.02, 0.06);
 

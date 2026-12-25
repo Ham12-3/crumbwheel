@@ -1,0 +1,8 @@
+Apple M6, headless Chrome with GPU
+High, WebGPU 2560x1440, level 4, start to finish: 60 fps average, 16.7 ms; worst 1% 16.8 ms; longest 17 ms; no hitches; script 3.7 ms; 412 draws, 2628k triangles; 5820 frames at 2560px wide; falls 0
+Uncapped High, WebGPU 2560x1440, level 4: 109 fps average, 9.2 ms; worst 1% 18.7 ms; longest 28 ms; no hitches; script 7.5 ms; 862 draws, 4944k triangles; 871 frames at 2560px wide; falls 0
+High, WebGL 2 1920x1080, level 4: 60 fps average, 16.7 ms; worst 1% 16.8 ms; longest 17 ms; no hitches; script 4.2 ms; 788 draws, 4638k triangles; 1201 frames at 1920px wide; falls 0
+Low settings, WebGPU 1920x1080, level 4: 60 fps average, 16.7 ms; worst 1% 16.8 ms; longest 17 ms; no hitches; script 3.5 ms; 489 draws, 2876k triangles; 1201 frames at 1920px wide; falls 0
+Apple M6, headless Chrome with GPU
+High, WebGPU 2560x1440, level 1, start to finish: 60 fps average, 16.7 ms; worst 1% 16.8 ms; longest 17 ms; no hitches; script 3.7 ms; 561 draws, 3656k triangles; 4825 frames at 2560px wide; falls 0
+Falls, High WebGPU 2560x1440, level 4: 60 fps average, worst 1% 16.8 ms, longest 17 ms, no hitches, 5 falls

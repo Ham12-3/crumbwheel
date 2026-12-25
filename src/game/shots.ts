@@ -36,6 +36,13 @@ function gullAt(k: StageKit, i: number, t: number): void {
   k.run.hazards.reset(k.track.gulls[i]!.s - 0.2);
   for (let n = 0; n < 900 && k.run.hazards.gull.t < t; n++) k.advance(1 / 60);
 }
+/** Waiting in front of a teapot at some point of its round, 0 to 1. */
+function pouring(k: StageKit, i: number, round: number): void {
+  const p = k.track.pours[i]!;
+  k.stage(p.s - 7);
+  k.run.hazards.clock = (round - p.phase + 3) * p.period - 0.15;
+  k.advance(0.15);
+}
 /** The first windy stretch, calm or in the middle of a gust. */
 function windAt(k: StageKit, want: number): void {
   const w = k.track.winds[0]!;
@@ -188,6 +195,26 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
     portrait(k, [0.5, 0.75, 1.7], [0, 0.5, 0], 38);
   },
   freshBiscuit: (k) => (k.stage(k.track.lanterns[2]! - 5), k.advance(0.1), portrait(k, [1.8, 1.4, 0.4], [5.2, 0.4, 1.7], 40)),
+  // Level 4.
+  saucerAhead: (k) => rideFrom(k, mark(k, 'saucer', -9), 0.8),
+  onSaucer: (k) => rideFrom(k, mark(k, 'saucer2', -3), 1),
+  pools: (k) => rideFrom(k, mark(k, 'pools', -4), 1.2),
+  poolClose: (k) => (k.stage(mark(k, 'pools', 3)), portrait(k, [0, 2.2, 1.6], [4.2, -0.2, -0.8], 46)),
+  pourTip: (k) => pouring(k, 0, 0.36),
+  pourFlow: (k) => pouring(k, 0, 0.6),
+  potClose: (k) => (pouring(k, 0, 0.6), portrait(k, [2.2, 4.2, -4.8], [7.6, 3.6, 1.6], 50)),
+  plateClose: (k) => (k.stage(mark(k, 'saucer', -3.4)), k.advance(0.05), portrait(k, [0.6, 2.6, 3.4], [5.9, -0.4, 0], 46)),
+  twoPots: (k) => rideFrom(k, mark(k, 'twoPots', -8), 1),
+  tableTop: (k) => (k.stage(mark(k, 'twoPots', -4)), k.advance(0.05), portrait(k, [-6, 7, -6], [16, -2, 2], 56)),
+  terraceSide: (k) => (k.stage(mark(k, 'pour', 0)), k.advance(0.05), portrait(k, [-4, 9, -30], [10, -3, 4], 56)),
+  lastSaucer: (k) => rideFrom(k, mark(k, 'lastSaucer', -8), 1),
+  lastPour: (k) => rideFrom(k, mark(k, 'lastPour', -4), 1),
+  soaked: (k) => {
+    k.stage(mark(k, 'pools', 11));
+    k.run.rider.soggy = 1;
+    k.advance(0.05);
+    portrait(k, [0.5, 0.75, 1.7], [0, 0.5, 0], 38);
+  },
   calm: (k) => windAt(k, 0),
   gust: (k) => windAt(k, 1),
   windRow: (k) => rideFrom(k, mark(k, 'row', -8), 1),

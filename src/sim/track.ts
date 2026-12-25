@@ -23,7 +23,13 @@ export interface Piece {
   wind?: { push: number; period?: number; phase?: number };
   /** The gull sets off when you get this far into the piece. */
   gull?: { at: number; side: -1 | 1 };
-  /** Tea on the road. */
+  /** A spinning saucer takes the place of the road. `spin` is in rad/s, positive to the right. The piece is as long as the saucer is wide. */
+  saucer?: { spin: number };
+  /** Pools of tea: metres from the start of the piece, metres right of the middle, and how big. */
+  puddles?: { at: number; e?: number; r?: number }[];
+  /** A teapot that pours on to the road, over and over, with a pool under it. */
+  pours?: { at: number; e?: number; period?: number; phase?: number }[];
+  /** Tea all over the road. */
   tea?: boolean;
   lantern?: boolean;
   /** The waffle's edge is rolled up along here, so the biscuit bumps along it instead of going over. */
@@ -38,6 +44,9 @@ export interface Piece {
 
 export interface Plank { from: number; to: number; fuse: number }
 export interface Spoon { s: number; reach: number; period: number; phase: number }
+export interface Saucer { s: number; spin: number; r: number }
+export interface Puddle { s: number; e: number; r: number }
+export interface Pour { s: number; e: number; period: number; phase: number }
 export interface Wind { from: number; to: number; push: number; period: number; phase: number }
 
 export interface TrackSample {
@@ -78,6 +87,9 @@ export class Track {
   readonly planks: Plank[] = [];
   readonly spoons: Spoon[] = [];
   readonly winds: Wind[] = [];
+  readonly saucers: Saucer[] = [];
+  readonly puddles: Puddle[] = [];
+  readonly pours: Pour[] = [];
   readonly kerbs: { from: number; to: number }[] = [];
   readonly gulls: { s: number; side: -1 | 1 }[] = [];
   readonly marks: Record<string, { from: number; to: number }> = {};
@@ -98,7 +110,7 @@ export class Track {
       const from = curvature.length;
       const k = p.radius ? Math.sign(p.angle ?? 0) / p.radius : 0;
       const ease = p.ease ?? 4;
-      const length = p.radius ? p.radius * rad(Math.abs(p.angle ?? 0)) + ease : (p.length ?? 0);
+      const length = p.radius ? p.radius * rad(Math.abs(p.angle ?? 0)) + ease : p.saucer ? tuning.hazard.saucer.radius * 2 : (p.length ?? 0);
       if (p.radius && length < 2 * ease) throw new Error(`${name}: bend too short for its ease`);
       const n = Math.round(length / DS);
       for (let i = 0; i < n; i++) {
@@ -106,8 +118,10 @@ export class Track {
         const t = p.radius ? clamp(Math.min(at, length - at) / ease, 0, 1) : 0;
         curvature.push(k * t * t * (3 - 2 * t));
         grade.push(p.grade ?? 0);
-        width.push(p.width ?? defaults.width);
-        surface.push(p.surface ?? defaults.surface);
+        const across = tuning.hazard.saucer.radius;
+        // A round plate is narrower where you roll on and off, but its neighbours overlap the corners.
+        width.push(p.saucer ? clamp(2 * Math.sqrt(across ** 2 - (at - across) ** 2), across * 1.3, across * 1.8) : (p.width ?? defaults.width));
+        surface.push(p.saucer ? 'china' : (p.surface ?? defaults.surface));
         solid.push(!p.gap);
         speed.push(p.speed ?? tuning.speed.cruise);
         tea.push(p.tea ?? false);
@@ -119,6 +133,12 @@ export class Track {
         for (let i = 0; i < p.planks.count; i++) this.planks.push({ from: from * DS + i * each, to: from * DS + (i + 1) * each, fuse: p.planks.fuse });
       }
       for (const q of p.spoons ?? []) this.spoons.push({ s: from * DS + q.at, reach: q.reach ?? 1.7, period: q.period ?? 3.4, phase: q.phase ?? 0 });
+      if (p.saucer) this.saucers.push({ s: ((from + to) / 2) * DS, spin: p.saucer.spin, r: tuning.hazard.saucer.radius });
+      for (const q of p.puddles ?? []) this.puddles.push({ s: from * DS + q.at, e: q.e ?? 0, r: q.r ?? 0.9 });
+      for (const q of p.pours ?? []) {
+        this.pours.push({ s: from * DS + q.at, e: q.e ?? 0, period: q.period ?? 4.6, phase: q.phase ?? 0 });
+        this.puddles.push({ s: from * DS + q.at, e: q.e ?? 0, r: tuning.hazard.pour.pool });
+      }
       if (p.wind) this.winds.push({ from: from * DS, to: to * DS, push: p.wind.push, period: p.wind.period ?? 4.5, phase: p.wind.phase ?? 0 });
       if (p.gull) this.gulls.push({ s: from * DS + p.gull.at, side: p.gull.side });
       if (p.kerb) {
@@ -186,6 +206,16 @@ export class Track {
     if (s < 0 || s > this.length) return false;
     for (const g of this.gaps) if (s >= g.from && s < g.to) return false;
     return true;
+  }
+
+  /** Whether there is tea underfoot. */
+  wet(s: number, e: number): boolean {
+    return this.at(s).tea || this.puddles.some((p) => (s - p.s) ** 2 + (e - p.e) ** 2 < p.r ** 2);
+  }
+
+  /** The saucer at `s`, if there is one. */
+  saucerAt(s: number): Saucer | undefined {
+    return this.saucers.find((q) => Math.abs(s - q.s) < q.r);
   }
 
   /** How far the edge is rolled up here: 1 along a kerb, easing to 0 over its last metre and a half. */

@@ -134,6 +134,22 @@ export const tuning = {
       grip: 0.35,
       sag: 0.05,
     },
+    /** Saucers turn all the time, so there is nothing to wait for, only something to lean against. */
+    saucer: {
+      radius: 2.6,
+      /** Share of its turn the biscuit takes with it, and how hard it tips the mouse for each m/s and rad/s. */
+      turn: 0.14,
+      tip: 0.12,
+    },
+    pour: {
+      /** Radius of the pool under the spout, and how far from the stream you still get wet. */
+      pool: 0.85,
+      reach: 0.45,
+      /** Being poured on: seconds until the biscuit is soaked, extra drag, and a shove away from the stream in rad/s². */
+      soak: 0.45,
+      drag: 1.6,
+      shove: 5,
+    },
     /** Smoke and sound show a gust this many seconds before it pushes. */
     windWarning: 0.8,
   },

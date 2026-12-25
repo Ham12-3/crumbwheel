@@ -1,4 +1,4 @@
-/** Plays the real page with real key, touch and gamepad events. Needs `npm run dev` running. */
+/** Plays the real page with real key, touch and gamepad events. Needs `npm run dev` running. Usage: node tools/playcheck.ts [keys|webgl|sill|levels|touch|tilt] */
 import { wait, withChrome } from './chrome.ts';
 import type { Page } from './chrome.ts';
 
@@ -50,15 +50,119 @@ async function keyboard(p: Page, flag: string): Promise<void> {
   check(`${label}: rolling again in under 0.8 s, real clock`, back < 0.8, back);
 }
 
+/** Fingers and tilting for one page. */
+function hands(p: Page) {
+  const touch = (type: string, points: { x: number; y: number; id: number }[]): Promise<unknown> => p.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const press = async (name: string): Promise<void> => {
+    const at = await p.js<{ x: number; y: number } | null>(`(() => { const b = [...document.querySelectorAll('button')].find((q) => q.textContent === ${JSON.stringify(name)} && q.offsetParent !== null || q.id === ${JSON.stringify(name)} && !q.hidden); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    if (!at) throw new Error(`no button called ${name}`);
+    await touch('touchStart', [{ ...at, id: 5 }]);
+    await touch('touchEnd', []);
+  };
+  const tiltTo = (beta: number, gamma: number): Promise<unknown> => p.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta, gamma });
+  /** Upright again, so each check starts clean. */
+  const upright = async (): Promise<void> => { await p.js('crumbwheel.run.respawn()'); await wait(350); };
+  return { touch, press, tiltTo, upright };
+}
+
+/**
+ * A returning visitor, tilting, a gamepad and the debug panel. In a browser of its own: after many made-up touches
+ * Chrome stops passing them on to any page, even a freshly loaded one, and the tap below never arrives.
+ */
+async function returning(p: Page): Promise<void> {
+  const { touch, press, tiltTo, upright } = hands(p);
+  await p.open('/?track=m1&touch=1', 844, 390, true);
+  await p.js('localStorage.clear(); localStorage.setItem("crumbwheel.steer", "slide")');
+  // Next visit it remembers. Then over to tilt from the pause panel.
+  await p.open('/?track=m1&touch=2', 844, 390, true);
+  await wait(300);
+  check('phone: next time it starts at once', (await rider(p, 's')) > 1.2 && (await p.js<boolean>('document.querySelector("#start").hidden')), await rider(p, 's'));
+  await p.js('localStorage.removeItem("crumbwheel.steer")');
+  await p.open('/?track=m1&touch=3', 390, 844, true);
+  await press('Tilt the phone');
+  await wait(1500);
+  check('tilt: a phone with no tilt says so and offers the thumb', /isn’t sharing/.test(await p.js<string>('document.querySelector("#start").textContent')), 'offered');
+  await tiltTo(45, 0);
+  await press('Try tilt again');
+  await wait(500);
+  check('tilt: riding, and the Hop button makes way', (await p.js<boolean>('document.querySelector("#start").hidden && document.querySelector("#hop").hidden')) && (await rider(p, 's')) > 1, await rider(p, 's'));
+  await tiltTo(45, 14);
+  await wait(400);
+  const right = await rider(p, 'phi');
+  check('tilt: right edge down leans right', right > 0.05, right);
+  await tiltTo(45, 0);
+  await upright();
+  await tiltTo(45, -14);
+  await wait(300);
+  const left = await rider(p, 'phi');
+  check('tilt: left edge down leans left', left < -0.05, left);
+  await tiltTo(45, 0);
+  await wait(200);
+  const level = await p.js<number>('crumbwheel.input.tilt.lean');
+  check('tilt: level again steers straight, from a single reading', Math.abs(level) < 0.01, level);
+  await upright();
+  await touch('touchStart', [{ x: 200, y: 400, id: 1 }]);
+  let hopped = false;
+  for (let i = 0; i < 30 && !hopped; i++) {
+    await wait(20);
+    hopped = await rider<boolean>(p, 'hopped');
+  }
+  check('tilt: any touch hops', hopped, await rider(p, 'y'));
+  await touch('touchEnd', []);
+  await p.send('DeviceOrientation.clearDeviceOrientationOverride');
+  await p.js('localStorage.removeItem("crumbwheel.steer")');
+
+  await p.open('/?track=m1&pad', 1280, 720);
+  await p.js('window.pad = { connected: true, axes: [-0.8, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]');
+  await wait(300);
+  const padLean = await rider(p, 'phi');
+  check('gamepad (simulated): stick left leans left', padLean < -0.08, padLean);
+  await p.js('window.pad.axes[0] = 0; window.pad.buttons[0] = { pressed: true, value: 1 }');
+  await wait(120);
+  check('gamepad (simulated): A hops', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
+
+  await p.open('/?track=m1&panel', 1280, 720);
+  await key(p, 'keyDown', 'Backquote');
+  await wait(100);
+  check('backtick opens the debug panel', !(await p.js<boolean>('document.querySelector("#debug").hidden')), 'open');
+  const edited = await p.js<number>(`(() => {
+    const box = document.querySelector('#debug input[type=number][aria-label=cruise]');
+    box.value = '6.5';
+    box.dispatchEvent(new Event('input'));
+    return crumbwheel.tuning.speed.cruise;
+  })()`);
+  await wait(2500);
+  const faster = await rider(p, 'v');
+  check('debug panel changes the ride at once', faster > 5.5, faster);
+  check('debug panel edits the live number', edited === 6.5, edited);
+}
+
+async function onwards(p: Page): Promise<void> {
+  // Finishing level 3 leads to level 4.
+  await p.open('/?track=chimneys&ways', 1280, 720);
+  await p.js('(() => { const r = crumbwheel.run; r.lantern = r.track.lanterns.at(-1); r.respawn(); crumbwheel.setBot(1); })()');
+  for (let i = 0; i < 400 && (await p.js('crumbwheel.run.phase')) !== 'finished'; i++) await wait(50);
+  await wait(3000);
+  const on = await p.js<string>('document.querySelector("#card a")?.textContent ?? "none"');
+  check('finishing level 3 offers level 4', /Tea on the roof/.test(on), on);
+}
+
 const errors: string[] = [];
+const only = process.argv[2];
+/** One browser of checks, skipped when another group was asked for. */
+const group = (name: string, run: (p: Page) => Promise<void>): Promise<void> => (only && only !== name ? Promise.resolve() : withChrome(run));
 await Promise.all([
   ...['', 'webgl'].map((flag) =>
-    withChrome(async (p) => {
+    group(flag || 'keys', async (p) => {
       await keyboard(p, flag);
+      if (!flag) await onwards(p);
       errors.push(...p.errors);
-    }),
+    }).then(() => (flag ? group('tilt', async (p) => {
+      await returning(p);
+      errors.push(...p.errors);
+    }) : undefined)),
   ),
-  withChrome(async (p) => {
+  group('sill', async (p) => {
     // Level 1: the counters, the sound, the pause panel and the finish.
     await p.open('/?sound', 1280, 720);
     const sound = (): Promise<{ context: string; playing: boolean }> => p.js('crumbwheel.sound.state');
@@ -103,14 +207,14 @@ await Promise.all([
     check('a hop rides again from the start', (await p.js('crumbwheel.run.phase')) === 'riding' && (await rider(p, 's')) < 4 && (await p.js<number>('crumbwheel.run.crystals.size')) <= 1, await rider(p, 's'));
     errors.push(...p.errors);
   }),
-  withChrome(async (p) => {
-    // Levels 2 and 3: getting there, the gull's bite and the fresh biscuit.
+  group('levels', async (p) => {
+    // Levels 2 to 4: getting there, the gull's bite and the fresh biscuit.
     await p.open('/?track=lines', 1280, 720);
     await key(p, 'keyDown', 'Escape');
     await key(p, 'keyUp', 'Escape');
     await wait(100);
     const links = await p.js<string[]>('[...document.querySelectorAll("#panel nav a")].map((a) => a.textContent + (a.hasAttribute("aria-current") ? " (here)" : ""))');
-    check('the pause panel lists the levels and marks this one', links.length === 3 && links[1]!.endsWith('(here)'), links.join(', '));
+    check('the pause panel lists the levels and marks this one', links.length === 4 && links[1]!.endsWith('(here)'), links.join(', '));
     await key(p, 'keyDown', 'Escape');
     await key(p, 'keyUp', 'Escape');
     await p.js('(() => { const r = crumbwheel.run; r.lantern = r.track.lanterns.at(-1); r.respawn(); crumbwheel.setBot(1); })()');
@@ -132,20 +236,33 @@ await Promise.all([
     const bites = await p.js<number>('crumbwheel.run.rider.bites.length');
     for (let i = 0; i < 400 && (await p.js<number>('crumbwheel.run.fresh')) < 1; i++) await wait(50);
     check('a lantern swaps a bitten biscuit for a fresh one', bites === 1 && (await p.js<number>('crumbwheel.run.rider.bites.length')) === 0, await p.js<number>('crumbwheel.run.fresh'));
+    // Level 4: a saucer turns you, a pool soaks the biscuit, a pot pours in its own time.
+    await p.open('/?track=tea', 1280, 720);
+    const tea = await p.js<{ turned: number; wet: number; streams: number }>(`(async () => {
+      const c = crumbwheel, r = c.run, wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      const q = r.track.saucers[0], pool = r.track.puddles[0];
+      const plates = c.service.group.children.filter((o) => o.isMesh && Math.abs(o.position.x - r.track.at(q.s).x) < 0.01);
+      const was = plates[0].rotation.y;
+      await wait(500);
+      const turned = plates[0].rotation.y - was;
+      c.stage(pool.s - 0.6, { e: pool.e });
+      await wait(400);
+      const wet = r.rider.soggy;
+      const pour = r.track.pours[0];
+      c.stage(pour.s - 12);
+      r.hazards.clock = (3.6 - pour.phase) * pour.period;
+      await wait(120);
+      const streams = c.service.streams();
+      return { turned, wet, streams };
+    })()`);
+    check('level 4: saucers turn', Math.abs(tea.turned) > 0.1, tea.turned);
+    check('level 4: a pool soaks the biscuit', tea.wet > 0.05, tea.wet);
+    check('level 4: the pot pours when it should', tea.streams >= 1, tea.streams);
     errors.push(...p.errors);
   }),
-  withChrome(async (p) => {
+  group('touch', async (p) => {
     await p.open('/?track=m1&touch', 844, 390, true);
-    const touch = (type: string, points: { x: number; y: number; id: number }[]): Promise<unknown> => p.send('Input.dispatchTouchEvent', { type, touchPoints: points });
-    const press = async (name: string): Promise<void> => {
-      const at = await p.js<{ x: number; y: number } | null>(`(() => { const b = [...document.querySelectorAll('button')].find((q) => q.textContent === ${JSON.stringify(name)} && q.offsetParent !== null || q.id === ${JSON.stringify(name)} && !q.hidden); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-      if (!at) throw new Error(`no button called ${name}`);
-      await touch('touchStart', [{ ...at, id: 5 }]);
-      await touch('touchEnd', []);
-    };
-    const tiltTo = (beta: number, gamma: number): Promise<unknown> => p.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta, gamma });
-    /** Upright again, so each check starts clean. */
-    const upright = async (): Promise<void> => { await p.js('crumbwheel.run.respawn()'); await wait(350); };
+    const { touch, press, upright } = hands(p);
     const s0 = await rider(p, 's');
     await wait(300);
     check('phone: the ride waits until you choose how to steer', (await rider(p, 's')) === s0 && !(await p.js<boolean>('document.querySelector("#start").hidden')), s0);
@@ -196,69 +313,6 @@ await Promise.all([
     const sent = await p.js<string>('document.querySelector("#test textarea").value');
     const data = JSON.parse(sent.split('DATA ')[1]!) as { steer: string; rides: { pauses: number }[]; answers: { sill: { again: string } } };
     check('test: the results hold the ride and the answers, and no address or name', data.steer === 'thumb' && data.rides.length === 1 && data.rides[0]!.pauses === 1 && data.answers.sill.again === 'Maybe' && !/http|Mozilla/.test(sent), sent.split('\n')[2]);
-    await p.js('localStorage.clear(); localStorage.setItem("crumbwheel.steer", "slide")');
-    // Next visit it remembers. Then over to tilt from the pause panel.
-    await p.open('/?track=m1&touch=2', 844, 390, true);
-    await wait(300);
-    check('phone: next time it starts at once', (await rider(p, 's')) > 1.2 && (await p.js<boolean>('document.querySelector("#start").hidden')), await rider(p, 's'));
-    await p.js('localStorage.removeItem("crumbwheel.steer")');
-    await p.open('/?track=m1&touch=3', 390, 844, true);
-    await press('Tilt the phone');
-    await wait(1500);
-    check('tilt: a phone with no tilt says so and offers the thumb', /isn’t sharing/.test(await p.js<string>('document.querySelector("#start").textContent')), 'offered');
-    await tiltTo(45, 0);
-    await press('Try tilt again');
-    await wait(500);
-    check('tilt: riding, and the Hop button makes way', (await p.js<boolean>('document.querySelector("#start").hidden && document.querySelector("#hop").hidden')) && (await rider(p, 's')) > 1, await rider(p, 's'));
-    await tiltTo(45, 14);
-    await wait(400);
-    const right = await rider(p, 'phi');
-    check('tilt: right edge down leans right', right > 0.05, right);
-    await tiltTo(45, 0);
-    await upright();
-    await tiltTo(45, -14);
-    await wait(300);
-    const left = await rider(p, 'phi');
-    check('tilt: left edge down leans left', left < -0.05, left);
-    await tiltTo(45, 0);
-    await wait(200);
-    const level = await p.js<number>('crumbwheel.input.tilt.lean');
-    check('tilt: level again steers straight, from a single reading', Math.abs(level) < 0.01, level);
-    await upright();
-    await touch('touchStart', [{ x: 200, y: 400, id: 1 }]);
-    let hopped = false;
-    for (let i = 0; i < 30 && !hopped; i++) {
-      await wait(20);
-      hopped = await rider<boolean>(p, 'hopped');
-    }
-    check('tilt: any touch hops', hopped, await rider(p, 'y'));
-    await touch('touchEnd', []);
-    await p.send('DeviceOrientation.clearDeviceOrientationOverride');
-    await p.js('localStorage.removeItem("crumbwheel.steer")');
-
-    await p.open('/?track=m1&pad', 1280, 720);
-    await p.js('window.pad = { connected: true, axes: [-0.8, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]');
-    await wait(300);
-    const padLean = await rider(p, 'phi');
-    check('gamepad (simulated): stick left leans left', padLean < -0.08, padLean);
-    await p.js('window.pad.axes[0] = 0; window.pad.buttons[0] = { pressed: true, value: 1 }');
-    await wait(120);
-    check('gamepad (simulated): A hops', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
-
-    await p.open('/?track=m1&panel', 1280, 720);
-    await key(p, 'keyDown', 'Backquote');
-    await wait(100);
-    check('backtick opens the debug panel', !(await p.js<boolean>('document.querySelector("#debug").hidden')), 'open');
-    const edited = await p.js<number>(`(() => {
-      const box = document.querySelector('#debug input[type=number][aria-label=cruise]');
-      box.value = '6.5';
-      box.dispatchEvent(new Event('input'));
-      return crumbwheel.tuning.speed.cruise;
-    })()`);
-    await wait(2500);
-    const faster = await rider(p, 'v');
-    check('debug panel changes the ride at once', faster > 5.5, faster);
-    check('debug panel edits the live number', edited === 6.5, edited);
     errors.push(...p.errors);
   }),
 ]);

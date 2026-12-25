@@ -20,6 +20,7 @@ import * as places from './art/places.ts';
 import { buildRooftops } from './art/rooftops.ts';
 import { makePerils } from './art/perils.ts';
 import { makeGhost } from './art/ghost.ts';
+import { makeTea, teaware } from './art/tea.ts';
 import { makeSugar } from './art/sugar.ts';
 import { loadAssets } from './art/assets.ts';
 import { makeFog, makeLight } from './art/light.ts';
@@ -54,9 +55,10 @@ await renderer.init();
 const festive = (LEVELS as readonly string[]).includes(trackId) && !query.has('plain');
 const quality = pickQuality(query.get('quality'));
 /** Whether anything here moves or breaks. */
-const danger = trackId in places && track.planks.length + track.spoons.length + track.gulls.length + track.winds.length > 0;
-const assets = await loadAssets(renderer, festive, danger);
+const danger = trackId in places && track.planks.length + track.spoons.length + track.gulls.length + track.winds.length + track.puddles.length > 0;
+const assets = await loadAssets(renderer, festive, danger, track.saucers.length > 0);
 const looks = makeMaterials(assets.textures, festive, danger);
+looks.named.teaware = teaware(assets.textures);
 const light = makeLight(assets.textures, quality);
 const scene = new THREE.Scene();
 scene.add(light.dome, light.sun, light.sun.target);
@@ -76,6 +78,8 @@ const sugar = makeSugar(track, assets, looks);
 const ghost = makeGhost(track);
 scene.add(world.group, sugar.group, ghost.group, rig.root, tumbles.group);
 if (perils) scene.add(perils.group);
+const service = place?.table ? makeTea(track, place, assets, looks.named.teaware) : null;
+if (service) scene.add(service.group);
 if (upto === 'light') {
   const clay = new THREE.MeshStandardNodeMaterial({ color: 0x9a958e, roughness: 0.9 });
   scene.traverse((o) => {
@@ -191,6 +195,7 @@ function present(alpha: number, dt: number): void {
   for (const l of world.lanterns) l.light(l.s <= run.lantern ? 1 : 0);
   world.update?.(dt, pose.x, pose.y, pose.z, run.lantern);
   perils?.update(run, dt);
+  service?.update(run, dt);
   if (run.time < 0.1) rival = best;
   ghost.update(ghosts && run.phase !== 'finished' ? rival?.ghost ?? null : null, run.time, run.rider.s);
   sugar.update(run, dt);
@@ -346,7 +351,7 @@ function frame(now: number): void {
   panel.update();
 }
 
-const stageKit = { perils, view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
+const stageKit = { perils, service, view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
 export type StageKit = typeof stageKit;
 
 /**

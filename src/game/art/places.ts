@@ -40,6 +40,8 @@ export interface Place {
     /** Growing out of a pot: which pot, and how big. */
     trees: [number, number, number][];
   };
+  /** Level 4: tables end to end on a flat roof. Where they start, how many, the middle, and the height of the cloth. */
+  table?: { from: number; count: number; z: number; top: number };
   lost: Lost[];
   feather: [number, number, number];
 }
@@ -162,6 +164,32 @@ export const chimneys: Place = {
     { name: 'thimble', s: 366, e: -1.7, turn: [0, 0, 0], scale: 0.85 },
     { name: 'feather', s: 382, e: 1.4, y: 0.06, turn: [0.1, 1.4, 0], scale: 0.8 },
     { name: 'leaf', s: 446, e: 1.6, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
+  ],
+  feather: [16, -2.7, 1.85],
+};
+
+/** Level 4. Off the slates and on to a roof terrace, where somebody has laid a very long table for tea. */
+export const tea: Place = {
+  houses: [{ from: -60, to: 46, ridge: -2.5, cover: 'slate' }],
+  parapets: [{ x: 46, ridge: -2.5, rise: 0.9 }],
+  stacks: [
+    [22, -31, -26, 0.01, 'B'], [104, -31, 35, 0, 'A'], [172, -32, -31, 0.01, 'C'], [250, -31, 38, 0, 'B'],
+    [318, -32, -30, 0, 'A'], [398, -31, 36, 0.01, 'C'], [468, -32, -30, 0, 'B'],
+  ],
+  smoking: [1, 3, 4],
+  skylights: [], dormers: [{ x: 22, side: 1, down: 44 }],
+  aerials: [[30, -10.5, 9, 0.62]],
+  terraceFrom: 620, bakery: false, bunting: true,
+  xmas: { waving: [[3, -10, Math.PI - 0.32]], climbing: [[2, 3]], stuck: [[5, 0]], trees: [[0, 3, 0.75], [1, 0, 0.8], [4, 3, 0.85], [6, 3, 0.85]] },
+  table: { from: 52, count: 7, z: 2.2, top: -2.6 },
+  lost: [
+    { name: 'leaf', s: 26, e: 1.9, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
+    { name: 'button', s: 95, e: -1.7, y: 0.03, turn: [0, 0.4, 0.04], scale: 0.62 },
+    { name: 'match', s: 163, e: 1.6, y: 0.02, turn: [0, 0.5, 0], scale: 1 },
+    { name: 'thimble', s: 206, e: -1.7, turn: [0, 0, 0], scale: 0.85 },
+    { name: 'ticket', s: 262, e: 1.6, y: 0.035, turn: [0.05, 0.45, 0.03], scale: 0.95 },
+    { name: 'button', s: 352, e: 1.8, y: 0.03, turn: [0, 0.2, 0], scale: 0.55 },
+    { name: 'leaf', s: 462, e: -1.6, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
   ],
   feather: [16, -2.7, 1.85],
 };

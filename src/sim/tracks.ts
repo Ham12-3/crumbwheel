@@ -206,6 +206,74 @@ export const chimneysTrack = (): Track =>
     { width: 3.8, surface: 'waffle' },
   );
 
+/**
+ * Level 4, Tea on the roof terrace. The road crosses a table somebody has laid for tea.
+ * A saucer alone, a pool alone, the teapot alone, then each with something already learnt.
+ */
+export const teaTrack = (): Track =>
+  new Track(
+    'Tea on the roof terrace',
+    [
+      { length: 20, width: 4.8, lantern: true, name: 'start', crystals: { count: 3, from: 0 }, kerb: true },
+      { radius: 19, angle: 26, ease: 6, width: 5, crystals: { count: 3, from: 0.5 }, kerb: true },
+      { length: 5, width: 5, kerb: true },
+      { radius: 19, angle: -26, ease: 6, width: 5, kerb: true },
+      // Saucers. A slow one, a quicker one the other way.
+      { length: 15, width: 4.6, lantern: true, name: 'saucerAhead', kerb: true },
+      { saucer: { spin: 0.7 }, name: 'saucer' },
+      { length: 13, width: 4.6, crystals: { count: 4, from: 0 }, kerb: true },
+      { saucer: { spin: -1 }, name: 'saucer2' },
+      { length: 9, width: 4.6 },
+      // Pools of tea. Sugar shows the dry way round.
+      { length: 20, width: 5, lantern: true, puddles: [{ at: 7, e: -0.9, r: 1.1 }, { at: 14, e: 0.9, r: 1.1 }], name: 'pools', crystals: { count: 4, from: 0.4, to: -0.4, span: [0.2, 1] } },
+      { length: 5, width: 4.4, lantern: true },
+      { radius: 14, angle: -34, ease: 5, width: 4.4, crystals: { count: 3, from: -0.5 } },
+      { length: 4, width: 4.4 },
+      { radius: 14, angle: 34, ease: 5, width: 4.4 },
+      // The teapot, on a straight road with room to wait.
+      { length: 12, width: 4.6, lantern: true, name: 'pourAhead' },
+      { length: 14, width: 5, pours: [{ at: 6, period: 4.8 }], name: 'pour', crystals: { count: 3, from: 0, span: [0.6, 1] } },
+      { length: 7, width: 4.6 },
+      // Two saucers, one after the other.
+      { saucer: { spin: 1.1 }, name: 'pair' },
+      { length: 3.5, width: 4.6 },
+      { saucer: { spin: -1.1 } },
+      { length: 10, width: 4.6, crystals: { count: 3, from: 0 } },
+      { length: 15, grade: 0.11, lantern: true, width: 4.4, name: 'climb', crystals: { count: 3, from: -0.5, to: 0.5 } },
+      { length: 9, width: 4.4, name: 'gapAhead' },
+      { length: 1.8, gap: true, name: 'gap' },
+      { length: 9, width: 4.6, crystals: { count: 3, from: 0 } },
+      { radius: 14, angle: 36, ease: 5, width: 4.4, lantern: true, crystals: { count: 3, from: 0.5 } },
+      { length: 4, width: 4.4 },
+      { radius: 14, angle: -36, ease: 5, width: 4.4 },
+      // The middle of the table: two pots that take turns, with a saucer between them.
+      { length: 9, width: 4.6, lantern: true, name: 'tableAhead' },
+      { length: 11, width: 5, pours: [{ at: 6, period: 4.6, e: 0 }], name: 'twoPots' },
+      { saucer: { spin: 1.2 }, name: 'middle' },
+      { length: 14, width: 5, pours: [{ at: 9, period: 4.6, phase: 0.45 }], crystals: { count: 4, from: 0, span: [0.7, 1] } },
+      { length: 7, width: 4.4 },
+      { length: 15, grade: -0.12, width: 4.6, speed: 6.5, lantern: true, name: 'descent' },
+      { radius: 18, angle: -40, ease: 7, width: 4.8, speed: 6.5, crystals: { count: 5, from: -1 } },
+      { length: 5, width: 4.4 },
+      { radius: 14, angle: 40, ease: 5, width: 4.4 },
+      // Everything together.
+      { length: 9, width: 4.6, lantern: true, name: 'lastAhead' },
+      { length: 14, width: 5, puddles: [{ at: 5, e: 1, r: 1.1 }, { at: 10, e: -1, r: 1.1 }], crystals: { count: 3, from: -0.4, to: 0.2, span: [0.2, 1] } },
+      { length: 6, width: 4.6 },
+      { saucer: { spin: -1.2 }, name: 'lastSaucer' },
+      { length: 10, width: 4.6 },
+      { length: 1.8, gap: true, name: 'lastGap' },
+      { length: 9, width: 4.6, lantern: true, crystals: { count: 3, from: 0 } },
+      { length: 13, width: 5, pours: [{ at: 7, period: 4.4 }], name: 'lastPour' },
+      { radius: 15, angle: 28, ease: 5, width: 4.6, crystals: { count: 3, from: 0.5 } },
+      { length: 3, width: 4.6 },
+      { radius: 15, angle: -28, ease: 5, width: 4.6 },
+      { length: 10, name: 'homeStraight' },
+      { length: 16, width: 4.4, name: 'finish' },
+    ],
+    { width: 3.8, surface: 'waffle' },
+  );
+
 /** M2: the beauty corner. A short waffle road leaving a roof ridge at sunrise. */
 export const cornerTrack = (): Track =>
   new Track(
@@ -241,6 +309,6 @@ export const surfaceTrack = (): Track =>
   );
 
 /** The levels in the order they are played. */
-export const LEVELS = ['sill', 'lines', 'chimneys'] as const;
-export const TRACKS = { sill: sillTrack, lines: linesTrack, chimneys: chimneysTrack, corner: cornerTrack, m1: testTrack, surfaces: surfaceTrack };
+export const LEVELS = ['sill', 'lines', 'chimneys', 'tea'] as const;
+export const TRACKS = { sill: sillTrack, lines: linesTrack, chimneys: chimneysTrack, tea: teaTrack, corner: cornerTrack, m1: testTrack, surfaces: surfaceTrack };
 export type TrackId = keyof typeof TRACKS;

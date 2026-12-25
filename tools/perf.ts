@@ -1,9 +1,9 @@
-/** Frame times while the bot rides. Usage: node tools/perf.ts [part of a job's name] [sill|lines|chimneys]. Runs one job at a time so they do not disturb each other. Needs `npm run dev`. */
+/** Frame times while the bot rides. Usage: node tools/perf.ts [part of a job's name] [sill|lines|chimneys|tea]. Runs one job at a time so they do not disturb each other. Needs `npm run dev`. */
 import { cpus } from 'node:os';
 import { wait, withChrome } from './chrome.ts';
 
 const level = process.argv[3] ?? 'sill';
-const title = { sill: 'level 1', lines: 'level 2', chimneys: 'level 3' }[level] ?? level;
+const title = { sill: 'level 1', lines: 'level 2', chimneys: 'level 3', tea: 'level 4' }[level] ?? level;
 const jobs = [
   { name: `High, WebGPU 2560x1440, ${title}, start to finish`, path: '/?quality=high&fixed&bot=1', size: [2560, 1440], seconds: 0, flags: [] },
   { name: `Uncapped High, WebGPU 2560x1440, ${title}`, path: '/?quality=high&fixed&bot=2', size: [2560, 1440], seconds: 8, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] },
@@ -26,7 +26,8 @@ for (const j of jobs.filter((q) => !pick || q.name.toLowerCase().includes(pick))
       const watch = () => { const now = performance.now(); if (now - last > 34) hitches.push(Math.round(now - last) + ' ms at ' + crumbwheel.run.rider.s.toFixed(0) + ' m'); last = now; requestAnimationFrame(watch); };
       requestAnimationFrame(watch);
     })()`);
-    // Holding D tips the mouse over again and again.
+    // Holding D tips the mouse over again and again, once past the rolled-up edge at the start.
+    if ('falls' in j) await page.js('(() => { const r = crumbwheel.run; r.lantern = r.track.lanterns.find((l) => l > (r.track.kerbs.at(-1)?.to ?? 0)); r.respawn(); })()');
     if ('falls' in j) await page.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyD', key: 'd' });
     if (j.seconds) await wait(j.seconds * 1000);
     else while ((await page.js<string>('crumbwheel.run.phase')) !== 'finished') await wait(500);

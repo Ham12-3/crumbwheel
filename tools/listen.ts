@@ -1,6 +1,6 @@
 /**
  * Renders the sound of a whole ride to files, so it can be measured and listened to. Needs `npm run dev`.
- * The bot rides, with two falls on purpose. Usage: node tools/listen.ts <outdir> [sill|lines|chimneys]
+ * The bot rides, with two falls on purpose. Usage: node tools/listen.ts <outdir> [sill|lines|chimneys|tea]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';

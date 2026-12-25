@@ -81,3 +81,11 @@ What still differs after round 10:
 - The bill is less orange than photo 15, and the mouth opens less wide.
 - The body and wings are bluer in the shade than photo 14.
 - The neck is smooth and stiff. Photo 15 stretches it and shows ruffled feathers.
+
+## Rounds 11 to 13 (the china, during M5)
+Pictures are in `evidence/m5/compare`, beside photo 13.
+- **Round 11**: the shapes matched, but the flowers were a blur of dots, because they were painted corner by corner on the model.
+- **Round 12**: flowers painted as a picture instead. They vanished, and the china looked like metal: the model had been saved without its texture coordinates. Fixed in `art/blender/kit.py`.
+- **Round 13**: soft gloss, thin gold rims and warm white all match. The blue was too strong, so it is now greyer.
+
+What still differs: photo 13's flowers are smaller, with finer petals and leaves, its glaze has hairline cracks, and its white is creamier than ours in this cold light.

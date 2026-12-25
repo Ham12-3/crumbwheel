@@ -141,12 +141,12 @@ export function buildWaffle(track: Track, material: THREE.Material, scatter: Sca
   // Wafer is laid separately, so waffle stops where it starts.
   const beds = track.planks.filter((p) => track.at(p.from - 0.1).surface !== 'wafer' || !track.solidAt(p.from - 0.1)).map((p) => p.from);
   const ends = track.planks.filter((p) => track.at(p.to + 0.1).surface !== 'wafer' || !track.solidAt(p.to + 0.1)).map((p) => p.to);
-  const cuts = [...new Set([0, end, ...track.gaps.flatMap((g) => [g.from, g.to]), ...beds, ...ends].map((s) => Math.round(s * 1000) / 1000))].sort((a, b) => a - b);
+  const cuts = [...new Set([0, end, ...track.gaps.flatMap((g) => [g.from, g.to]), ...track.saucers.flatMap((q) => [q.s - q.r, q.s + q.r]), ...beds, ...ends].map((s) => Math.round(s * 1000) / 1000))].sort((a, b) => a - b);
   const joints: number[] = [];
   let i = 0;
   for (let c = 0; c + 1 < cuts.length; c++) {
     const [from, to] = [cuts[c]!, cuts[c + 1]!];
-    if (!track.solidAt((from + to) / 2) || track.at((from + to) / 2).surface === 'wafer') continue;
+    if (!track.solidAt((from + to) / 2) || ['wafer', 'china'].includes(track.at((from + to) / 2).surface)) continue;
     const snapped: [boolean, boolean] = [from > 0 && !track.solidAt(from - 0.1), to < end && !track.solidAt(to + 0.1)];
     const parts = Math.max(1, Math.round((to - from) / SLAB_LENGTH));
     const cut = (k: number): number => (k === parts ? to : k ? Math.round((from + (k * (to - from)) / parts) / 0.5) * 0.5 : from);

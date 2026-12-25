@@ -1,0 +1,12 @@
+climbUp      214 draws, 1237k triangles in view; 743 draws, 4151k triangles over all passes
+descent      186 draws, 1159k triangles in view; 676 draws, 4180k triangles over all passes
+lastPour     125 draws, 981k triangles in view; 534 draws, 3705k triangles over all passes
+lastSaucer   146 draws, 1077k triangles in view; 586 draws, 3851k triangles over all passes
+onSaucer     249 draws, 1407k triangles in view; 858 draws, 4886k triangles over all passes
+pools        232 draws, 1343k triangles in view; 806 draws, 4708k triangles over all passes
+pourFlow     216 draws, 1229k triangles in view; 738 draws, 4364k triangles over all passes
+pourTip      215 draws, 1228k triangles in view; 737 draws, 4363k triangles over all passes
+saucerAhead  240 draws, 1359k triangles in view; 844 draws, 4851k triangles over all passes
+spawn        268 draws, 1409k triangles in view; 851 draws, 4474k triangles over all passes
+theEnd       98 draws, 725k triangles in view; 407 draws, 2483k triangles over all passes
+twoPots      191 draws, 1245k triangles in view; 708 draws, 4546k triangles over all passes

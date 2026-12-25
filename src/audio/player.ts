@@ -1,6 +1,6 @@
 /** Turns a ride into sound. Works the same live and when a ride is rendered to a file for checking. */
 import { FOOT_SWEEP, STANCE } from '../sim/gait.ts';
-import { spoonAt, windNear } from '../sim/hazards.ts';
+import { pourAt, spoonAt, windNear } from '../sim/hazards.ts';
 import { clamp, lerp, makeRng, smoothstep } from '../sim/math.ts';
 import type { Run } from '../sim/run.ts';
 import { tuning } from '../sim/tuning.ts';
@@ -36,6 +36,8 @@ export class Player {
   private seen = { spawns: 0, landings: 0, falls: 0, sugar: 0, lantern: -1, hopped: false, finished: false, thumps: 0, bumps: 0, visits: 0, snapped: 0, gull: 0, hit: false, clock: 0 };
   private cracked: number[] = [];
   private nextFlap = 0;
+  private nextLid = 0;
+  private wet = false;
   private streak = 0;
   private lastSugar = -9;
 
@@ -80,6 +82,8 @@ export class Player {
     this.loop('windL', this.buses.world, 1200, -0.7);
     this.loop('windR', this.buses.world, 1200, 0.7);
     this.loop('city', this.buses.world);
+    if (run.track.saucers.length) this.loop('china', this.buses.effects, 3200);
+    if (run.track.pours.length) this.loop('pour', this.buses.effects, 3000);
   }
 
   private loop(name: string, out: AudioNode, tone?: number, pan = 0): void {
@@ -313,8 +317,34 @@ export class Player {
         this.play(this.take('ting'), now, 0.26, { rate: 0.9, pan: b.e * 0.2, echo: 0.08 });
       }
     }
+    // --- Saucers: a hum as one comes near, and a clear ring once the biscuit is on it.
+    if (track.saucers.length) {
+      const q = track.saucers.reduce((a, b) => (Math.abs(b.s - r.s) < Math.abs(a.s - r.s) ? b : a));
+      const off = Math.abs(q.s - r.s);
+      const on = off < q.r && r.grounded && run.phase === 'riding';
+      this.set('china', 0.07 * smoothstep(16, q.r, off) + (on ? 0.16 * smoothstep(0, 3, r.v) : 0), now, on ? 0.85 + (0.4 * r.v) / tuning.speed.top : 0.6, on ? 4200 : 1500);
+      if (on && !this.onChina) this.play(this.take('ting'), now, 0.16, { rate: 0.62, echo: 0.08 });
+      this.onChina = on;
+    }
+    // --- Pots: the lid chatters all the time one is tipping, so you hear the tea coming before it falls.
+    let falling = 0;
+    for (const p of track.pours) {
+      const near = smoothstep(26, 5, Math.abs(p.s - r.s));
+      if (near <= 0) continue;
+      const [was, is] = [pourAt(p, s.clock), pourAt(p, h.clock)];
+      falling = Math.max(falling, near * is.flow);
+      if (is.tip > was.tip && is.tip < 0.98 && now > this.nextLid) {
+        this.nextLid = now + this.span(0.09, 0.17);
+        this.play(this.take('lid'), now, (0.1 + 0.16 * is.tip) * near, { rate: this.span(0.92, 1.08), pan: Math.sign(p.e) * 0.35, echo: 0.05 });
+      }
+    }
+    if (track.pours.length) this.set('pour', 0.3 * falling, now, 1, 3000);
+    const wet = run.phase === 'riding' && r.grounded && (track.wet(r.s, r.e) || !!h.poured(r, h.clock));
+    if (wet && !this.wet) this.play(this.take('splash'), now, 0.2 + (0.2 * r.v) / tuning.speed.top, { rate: this.span(0.94, 1.06), echo: 0.04 });
+    this.wet = wet;
     s.clock = h.clock;
   }
+  private onChina = false;
   private nextTing = 0;
 
   private outside(run: Run, now: number): void {

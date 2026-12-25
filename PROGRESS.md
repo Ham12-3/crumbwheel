@@ -1,14 +1,19 @@
 # Progress
 
 ## Now
-**M4 is built: biscuit condition, the gull, level 2 "Washing lines" and level 3 "Chimney row", and it is waiting for a person to play it.** All three levels are dressed for Christmas (`?plain` turns that off). Phones can steer by tilting or by sliding a thumb. M1's riding numbers are still locked (`tests/locked.test.ts`).
+**M5 has begun. Done: medals, saved best times, a ghost of your best ride, and level 4 "Tea on the roof terrace". Not done: level 5 "Clock tower".** It is waiting for a person to play it. All four levels are dressed for Christmas (`?plain` turns that off). M1's riding numbers are still locked (`tests/locked.test.ts`).
+
+**A usability test is ready to send:** https://crumbwheel.vercel.app/?test. How to run it with five people, and what round 1 found, is in [usability/README.md](usability/README.md). Round 1 was simulated beginners and a walk through every screen. No real person has tested it yet.
 
 **It is online.** Play at https://crumbwheel.vercel.app. The code is at https://github.com/Ham12-3/crumbwheel (public), and every push to `master` puts a new version online.
 
 **The Christmas film** is [video/crumbwheel-merry-christmas.mp4](video/crumbwheel-merry-christmas.mp4): 60 s, 1080x1080, 60 fps. Every frame is the real game ridden by the bot, with special camera places for five shots. The sound is the game's own, over "We Wish You a Merry Christmas" (traditional) played by our own instruments. [video/crumbwheel-merry-christmas-wide.mp4](video/crumbwheel-merry-christmas-wide.mp4) is the 16:9 version (1920x1080, `WIDE=1`), filmed after all three levels were decorated.
 
 ## Next
-M5, but only once levels 2 and 3 have been played and approved. Still open from M3: the first two bends, the quiet alley and the two similar hops on level 1.
+1. Five real people through the usability test, and tilt tried on a real phone.
+2. Level 5, the clock tower, once level 4 has been played and approved.
+
+Still open from M3: the quiet alley and the two similar hops on level 1.
 
 ## Run it
 | Command | What it does |
@@ -18,18 +23,20 @@ M5, but only once levels 2 and 3 have been played and approved. Still open from 
 | `npm test` | Simulation tests |
 | `node tools/look.ts <folder> 1280x720 corner overlook` | Quick pictures of any fixed view |
 | `node tools/compare.ts <round>` | Our pictures beside the reference photos |
-| `node tools/budget.ts` | Draw calls and triangles in view. Add `lines` or `chimneys` for levels 2 and 3 |
-| `node tools/listen.ts <folder>` | Renders the sound of a whole ride to files and measures how loud each part is. Add `lines` or `chimneys` |
-| `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `sill.py`, `festive.py`, `perils.py`, `textures.py`) |
-| `node tools/pack.ts` | Compresses models and textures into `public/` |
+| `node tools/budget.ts` | Draw calls and triangles in view. Add `lines`, `chimneys` or `tea` for the other levels |
+| `node tools/listen.ts <folder>` | Renders the sound of a whole ride to files and measures how loud each part is. Add `lines`, `chimneys` or `tea` |
+| `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `sill.py`, `festive.py`, `perils.py`, `tea.py`, `textures.py`) |
+| `node tools/pack.ts` | Compresses models and textures into `public/`. Add `models tea` to do just one |
 | `node tools/botrun.ts sill 20 [greedy]` | 20 bot runs of level 1, or steering for crystals |
-| `node tools/playcheck.ts` | Real key, touch, tilt and gamepad events in Chrome (needs `npm run dev`) |
+| `node tools/playcheck.ts` | Real key, touch, tilt and gamepad events in Chrome (needs `npm run dev`). Add `keys`, `webgl`, `sill`, `levels`, `touch` or `tilt` for one group |
 | `node tools/capture.ts m1` | Saves every fixed view and motion strip to `evidence/m1` |
 | `node tools/perf.ts` | Frame times for a whole level, with every hitch and where it happened. Run it with nothing else going. Usage: `node tools/perf.ts "start to finish" chimneys` |
 | `node tools/film-score.ts <parts>`, `node tools/film.ts <parts>`, `zsh tools/film-cut.sh <parts> <out.mp4>` | Makes the film again: the music, the shots (needs `npm run dev`), then the join. `node tools/film.ts <folder> stills` takes three test frames of each shot |
+| `node tools/hands.ts tea 60` | Simulated beginners on a level, with keys, a thumb and tilt |
+| `node tools/usability.ts` | Adds up the usability results people send you |
 | `node tools/clumsy.ts` | A key-masher, to check falls are always shown first |
 
-Page options: level 1 is the default, `?track=lines` (level 2), `?track=chimneys` (level 3), `?plain` (a level without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
+Page options: level 1 is the default, `?track=lines` (level 2), `?track=chimneys` (level 3), `?track=tea` (level 4), `?test` (the usability test), `?plain` (a level without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
 
 ## Decisions
 Agreed changes to the spec:
@@ -80,18 +87,39 @@ Chosen for M4:
 - Its first shadow is drawn in the road's own colour. The real one would fall far from the road, because the sun is so low.
 - A biscuit holds at most three bites. Every lantern after the first on level 3 has a fresh one, held by a clothes peg.
 - Wafer planks break a moment after the wheel touches them, so keep rolling. Sugar on a broken plank falls with it and cannot be picked up. A respawn puts both back.
-- Tea is simulated and tested, and the soggy look exists, but no level has tea yet. The spec uses it in level 4 (M5).
+- Tea is simulated and tested, and the soggy look exists, but no level had tea until level 4.
 - Wind is felt only after the smoke leans, the leaves fly and the gust is heard.
 - The finish card and the pause panel link the levels. Enter on the finish card goes on.
 - Everything new is made by `art/blender/perils.py`, `src/game/art/perils.ts` and `src/audio/synth.ts`.
 
 Chosen for phones (asked for after M4):
 - On the first visit the ride waits and asks: tilt the phone, or slide a thumb. The answer is remembered, and "Tilt to steer" in the pause panel changes it.
-- Tilt: 20 degrees is full lean, 1.5 degrees either side of level is straight. Any touch hops at once. It is worked out from gravity, so it does not matter how far back the phone is held or which way up it is.
+- Tilt: 26 degrees is full lean (20 until the usability round), and however you hold the phone at the start counts as level. Any touch hops at once. It is worked out from gravity, so it does not matter how far back the phone is held or which way up it is.
 - Thumb: slide anywhere on the screen, not only the left half. A quick tap, a second finger or the Hop button hops.
 - iPhones ask for permission to use motion, and only over https, so tilt does not work through `npm run dev:phone` there. If a phone gives no tilt, the game says so and offers the thumb.
 - The screen is kept awake while tilting, because nothing touches it.
 - An upright phone gets a wider view that looks deeper into bends (`upright` in `src/game/camera.ts`). Other screens are unchanged.
+
+Chosen for the usability round:
+- The waffle's edge is rolled up along the first stretch of every level, so the biscuit bumps back instead of falling off. It ends before anything new is taught.
+- Results stay on the tester's device until they press send, and hold no name, address or location.
+
+Chosen for M5 so far:
+- Medals are for time only. Phones get easier times, because they have no key to hurry with.
+- The ghost is one blue, see-through mouse. It fades when you are close, so it never hides the road. The bot's rides are never saved as your best.
+- A saucer turns the biscuit's heading and carries it round. The painted swirl shows which way it turns.
+- A knocked-over cup stands beside every pool of tea. The pools alone were too hard to see from the saddle.
+- A teapot's lid rattles all the time it is tipping, so you hear the tea coming before it falls. The stream soaks and slows you but never knocks a balanced mouse off by itself.
+- The tea service is one material and `art/blender/tea.py`. Its flowers are painted by our own script.
+
+## M5 measurements so far
+- Mac mini, Apple M6, Chrome without a window, High at 2560x1440, level 4 start to finish: 60 fps, longest frame 17 ms, no hitches. Five falls in a row: the same. With Chrome's cap off it averages 109 fps, less than levels 2 and 3 (133 and 134). Level 1 with the new code: still 60 fps, no hitches. See `evidence/m5/perf.txt`.
+- In view on level 4: up to 268 draws and 1.41 million triangles (limits 300 and 1.5 million). Level 1 is at 299 draws, and the ghost adds one. See `evidence/m5/budget.txt`.
+- Bot: 20 of 20 on level 4 with no falls, about 98 s. All 50 crystals can be reached.
+- Simulated beginners, 60 rides each on level 4: all finish. Falls a ride: 1.7 with keys, 1.6 with a thumb, 1.3 tilting. None in the first 15 s.
+- Sound of a whole level 4 ride: -21.8 LUFS, peak -2.9 dBFS. Nobody has judged it by ear yet.
+- Tests: 415 of 415. Controls and pages: 56 of 56. With every group at once, one browser sometimes gets WebGL instead of WebGPU because five share the graphics card. It passes when that group runs alone.
+- Whole build: 24.65 MB (limit 25 MB).
 
 ## Christmas and phone measurements
 - In view with decorations: up to 299 draws and 1.40 million triangles on level 1, 295 and 1.36 on level 2, 289 and 1.46 on level 3 (limits 300 and 1.5).
@@ -123,8 +151,9 @@ Chosen for phones (asked for after M4):
 - Bot: 20 of 20 on the corner and 20 of 20 on the M1 track, no falls.
 
 ## Known limits
+- Only 0.35 MB is left under the 25 MB build limit. Level 5 needs something made smaller first; the physics library alone is 4.3 MB.
+- The painted flowers on the china are larger and simpler than photo 13's.
 - Level 1 starts only 2% under the draw call limit and 3% under the triangle limit, so later levels need care near their busiest spot.
-- About 1 in 10 novice bot rides falls in the first 15 seconds, in lapses of attention. The spec says nobody should.
 - Slate in deep shade is still bluer than photo 12.
 - Remaining differences from the photos are listed in `art/COMPARISONS.md`.
 - In key-mashing tests about 0.4% of `classic` falls give less than 0.5 s of warning. The shortest is 0.40 s.
@@ -132,6 +161,7 @@ Chosen for phones (asked for after M4):
 - The gap itself still looks thin from far off, but orange flags now mark both edges.
 - On an upright phone, the road 18 m ahead (about 4 s) is off the screen for up to 4% of a ride. It was 15 to 21% before the wider view.
 - About 400 m into both new levels is where novice rides fall most: the last pair of spoons on level 2, the last windy stretch with the gull on level 3.
-- In the first 15 seconds, 8 of 60 novice rides fall on level 2 and 4 of 60 on level 3. The spec says nobody should.
+- In the first 15 seconds, 2 to 5 in 100 simulated beginners still fall on level 2, and up to 3 in 100 on level 3. None do on levels 1 and 4. The spec says nobody should.
+- Beginners fall most on level 4 between 80 and 100 m (leaving the second saucer), and between 180 and 380 m.
 - The gull is bluer in shade than photo 14, and its bill less orange than photo 15.
 - Never run on: the Intel laptop, a real phone, a real gamepad.

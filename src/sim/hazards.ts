@@ -1,10 +1,10 @@
 /**
- * Everything on a level that moves or breaks: wafer planks, swinging spoons, wind and the gull.
- * Planks, spoons and wind depend only on the clock, so the mouse can look ahead and be afraid of them in time.
+ * Everything on a level that moves or breaks: wafer planks, swinging spoons, wind, the gull, spinning saucers and the teapot.
+ * All but the gull depend only on the clock, so the mouse can look ahead and be afraid of them in time.
  */
 import { clamp, rad, smoothstep, wrapAngle } from './math.ts';
 import type { Rider } from './rider.ts';
-import type { Spoon, Track, Wind } from './track.ts';
+import type { Pour, Spoon, Track, Wind } from './track.ts';
 import { tuning } from './tuning.ts';
 
 /** A flat spot. `at` is the wheel angle at which its middle touches the ground, `half` is half its width as an angle. */
@@ -34,6 +34,15 @@ export function biteThump(bites: readonly Bite[], from: number, to: number, v: n
 export function spoonAt(sp: Spoon, t: number): { e: number; v: number } {
   const a = ((t / sp.period) + sp.phase) * Math.PI * 2;
   return { e: sp.reach * Math.sin(a), v: ((sp.reach * Math.PI * 2) / sp.period) * Math.cos(a) };
+}
+
+/**
+ * A teapot at time `t`: how far it has tipped and how hard it pours, each 0 to 1.
+ * It tips for the better part of a second before anything comes out.
+ */
+export function pourAt(p: Pour, t: number): { tip: number; flow: number } {
+  const q = (((t / p.period + p.phase) % 1) + 1) % 1;
+  return { tip: smoothstep(0.2, 0.42, q) * (1 - smoothstep(0.76, 0.92, q)), flow: smoothstep(0.42, 0.45, q) * (1 - smoothstep(0.74, 0.79, q)) };
 }
 
 /** 0 to 1: how hard a gust blows at time `t`. Calm for the first third of each round. */
@@ -120,7 +129,25 @@ export class Hazards {
       // It only pushes what is in front of it, never pulls.
       if (Math.abs(off) < h.spoon.width && off * bowl.v > -0.2) total += clamp(bowl.v * h.spoon.push, -h.spoon.most, h.spoon.most);
     }
+    // A saucer turning under the biscuit tips the mouse the other way.
+    if (r.grounded) {
+      const plate = this.track.saucerAt(r.s);
+      if (plate) total -= plate.spin * r.v * h.saucer.tip * smoothstep(0, 0.6, plate.r - Math.abs(r.s - plate.s));
+    }
+    const wet = this.poured(r, t);
+    if (wet) total += Math.sign(r.e + tuning.balance.comHeight * Math.sin(r.phi) - wet.e || 1) * h.pour.shove * wet.flow;
     return total;
+  }
+
+  /** The stream of tea that is landing on the mouse, if one is. */
+  poured(r: Rider, t: number): { e: number; flow: number } | null {
+    const { reach } = tuning.hazard.pour;
+    for (const p of this.track.pours) {
+      if (Math.abs(p.s - r.s) > reach || Math.abs(p.e - r.e) > reach) continue;
+      const { flow } = pourAt(p, t);
+      if (flow > 0.05) return { e: p.e, flow };
+    }
+    return null;
   }
 
   /** Moves the clock on and lets planks and the gull react to the rider. Returns a bite if the gull got one. */

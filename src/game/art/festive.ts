@@ -129,6 +129,9 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
     ...track.planks.map((p): [number, number] => [p.from - 0.6, p.to + 0.6]),
     ...track.spoons.map((p): [number, number] => [p.s - 1.2, p.s + 1.2]),
     ...track.gulls.map((g): [number, number] => [g.s + 7, g.s + 19]),
+    ...track.saucers.map((q): [number, number] => [q.s - q.r - 0.4, q.s + q.r + 0.4]),
+    ...track.pours.map((p): [number, number] => [p.s - 2.4, p.s + 2.4]),
+    ...track.puddles.map((p): [number, number] => [p.s - 2.2, p.s + 2.2]),
   ].sort((a, b) => a[0] - b[0]);
   let from = 1.5;
   for (const [a, b] of [...bare, [track.finish - 1.2, Infinity] as [number, number]]) {

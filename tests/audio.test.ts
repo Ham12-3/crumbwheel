@@ -4,7 +4,7 @@ import { COUNTS, NAMES, RATE, makeSound } from '../src/audio/synth.ts';
 import { makeRng } from '../src/sim/math.ts';
 import { TRACKS } from '../src/sim/tracks.ts';
 
-const LOOPS = ['rumble', 'crunch', 'windL', 'windR', 'city'];
+const LOOPS = ['rumble', 'crunch', 'windL', 'windR', 'city', 'china', 'pour'];
 
 describe('sounds', () => {
   it.each(NAMES)('%s is clean: no broken values, no clipping, no silence', (name) => {

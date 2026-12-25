@@ -1,8 +1,9 @@
-/** Counts what is in view along a level, without the extra passes for shadows and contact shade. Usage: node tools/budget.ts [sill|lines|chimneys] [detail] */
+/** Counts what is in view along a level, without the extra passes for shadows and contact shade. Usage: node tools/budget.ts [sill|lines|chimneys|tea] [detail] */
 import { wait, withChrome } from './chrome.ts';
 const level = process.argv[2] ?? 'sill';
 const shots = level === 'lines' ? ['spawn', 'planksAhead', 'onPlanks', 'spoonAhead', 'twoSpoons', 'climbUp', 'yardAhead', 'yard', 'descent', 'lastRun', 'finishAhead', 'theEnd']
   : level === 'chimneys' ? ['spawn', 'gullCall', 'gullStrike', 'gust', 'calm', 'climbUp', 'bigGap', 'windRow', 'onRow', 'descent', 'gullTwo', 'lastGap', 'finishAhead', 'theEnd']
+  : level === 'tea' ? ['spawn', 'saucerAhead', 'onSaucer', 'pools', 'pourTip', 'pourFlow', 'climbUp', 'twoPots', 'descent', 'lastSaucer', 'lastPour', 'theEnd']
   : ['spawn', 'sillWindow', 'theEnd', 'sillStart', 'firstBend', 'crack', 'parapet', 'descent', 'bigGap', 'sWay', 'alley', 'lastGap', 'finishAhead', 'corner', 'overlook'];
 const lots = [0, 1, 2].map((n) => shots.filter((_, i) => i % 3 === n));
 await Promise.all(lots.map((lot) => withChrome(async (page) => {

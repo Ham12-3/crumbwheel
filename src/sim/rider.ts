@@ -99,6 +99,11 @@ export function stepRider(
   // Wind and spoons push the mouse itself, on the ground or in the air.
   if (world) r.w += world.push(r, time) * dt;
 
+  if (world?.poured(r, time)) {
+    r.soggy = Math.min(1, r.soggy + dt / h.pour.soak);
+    r.v *= 1 - h.pour.drag * dt;
+  }
+
   r.hopBuffer = input.hop ? tuning.hop.buffer : Math.max(0, r.hopBuffer - dt);
   r.sinceGround = r.grounded ? 0 : r.sinceGround + dt;
 
@@ -110,7 +115,7 @@ export function stepRider(
   }
 
   if (r.grounded) {
-    if (here.tea) r.soggy = Math.min(1, r.soggy + dt / h.tea.soak);
+    if (track.wet(r.s, r.e)) r.soggy = Math.min(1, r.soggy + dt / h.tea.soak);
     const maxPush = surface.grip * (1 + h.tea.grip * r.soggy) * g;
     let along = driveAccel(r.v, input.throttle);
     along = clamp(along, -maxPush, maxPush);
@@ -122,6 +127,14 @@ export function stepRider(
     const side = clamp(r.v * yaw - r.slip / 0.08, -maxPush, maxPush);
     r.slip += (side - r.v * yaw) * dt;
     r.psi += yaw * dt;
+    // A turning saucer carries the biscuit round with it.
+    const plate = track.saucerAt(r.s);
+    if (plate) {
+      r.psi += plate.spin * h.saucer.turn * dt;
+      const [out, on] = [plate.spin * (r.s - plate.s), -plate.spin * r.e];
+      r.x += (Math.cos(here.heading) * on - Math.sin(here.heading) * out) * dt;
+      r.z += (Math.sin(here.heading) * on + Math.cos(here.heading) * out) * dt;
+    }
     stepLean(r, r.v, input.lean, assist, side, dt);
   } else {
     // In the air nothing tips the mouse. It keeps its lean, steadies its spin and can shift a little.

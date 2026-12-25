@@ -7,11 +7,17 @@ import { tuning } from '../src/sim/tuning.ts';
 describe.each(LEVELS)('the rolled-up edge at the start of %s', (id) => {
   const track = TRACKS[id]();
   it('starts with the level and stops before anything new is taught', () => {
-    expect(track.kerbs).toHaveLength(1);
+    // Only a level that opens with saucers has a second one: it catches you as you leave the very first saucer.
+    const first = track.saucers[0];
+    expect(track.kerbs).toHaveLength(first ? 2 : 1);
+    if (first) {
+      expect(track.kerbs[1]!.from).toBeCloseTo(first.s + first.r, 0);
+      expect(track.kerbs[1]!.to).toBeLessThanOrEqual(track.saucers[1]!.s - track.saucers[1]!.r + 1e-6);
+    }
     const { from, to } = track.kerbs[0]!;
     expect(from).toBe(0);
     expect(to).toBeGreaterThan(50);
-    for (const s of [track.gaps[0]?.from, track.planks[0]?.from, track.spoons[0]?.s, track.gulls[0]?.s, track.winds[0]?.from]) if (s !== undefined) expect(to).toBeLessThanOrEqual(s + 1e-6);
+    for (const s of [track.gaps[0]?.from, track.planks[0]?.from, track.spoons[0]?.s, track.gulls[0]?.s, track.winds[0]?.from, first && first.s - first.r, track.puddles[0]?.s]) if (s !== undefined) expect(to).toBeLessThanOrEqual(s + 1e-6);
   });
   it.each([-1, 0, 1])('nobody falls there with the steering held at %d', (lean) => {
     const run = new Run(track);

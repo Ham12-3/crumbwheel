@@ -44,3 +44,5 @@ No people yet. 100 simulated beginners rode each level with keys, a thumb and ti
 The tilt numbers come from a model of a hand, and the model for "after" assumes the phone starts level, because the game now makes it so. Only real phones can confirm them.
 
 **Still open:** beginners fall most between 80 and 100 m on level 1, and around 300 and 400 m on level 3.
+
+**Level 4, added after round 1:** 60 simulated beginners each with keys, a thumb and tilt all finished it. None fell in the first 15 s, and they fell 1.7, 1.6 and 1.3 times a ride.

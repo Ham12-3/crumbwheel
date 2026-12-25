@@ -464,7 +464,7 @@ export function makePerils(track: Track, assets: Assets, looks: Materials, bend:
   };
 
   // --- A fresh biscuit waits by each lantern, held up by a clothes peg.
-  const stands = track.gulls.length ? track.lanterns.slice(1).map((s) => {
+  const stands = track.gulls.length + track.puddles.length ? track.lanterns.slice(1).map((s) => {
     const g = new THREE.Group();
     const q = track.at(s);
     const biscuit = new THREE.Group();

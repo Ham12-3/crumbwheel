@@ -68,6 +68,8 @@ def mesh_object(name, verts, faces, mats=('plain',), face_mat=None, colors=None,
     elif uv_scale:
         layer = me.uv_layers.new(name='UVMap')
         uv = np.zeros((len(loops), 2), dtype=np.float32)
+        # validate() may drop or turn faces, so they are found again by their corners.
+        marked = {tuple(sorted(f)): dict(zip(f, u)) for f, u in zip(faces, face_uvs) if u} if face_uvs else None
         for p in me.polygons:
             idx = list(p.loop_indices)
             q = verts[loops[idx]]
@@ -76,10 +78,9 @@ def mesh_object(name, verts, faces, mats=('plain',), face_mat=None, colors=None,
             # Upright faces keep v pointing up, so courses and drips run the right way.
             u, v = {0: (q[:, 2], q[:, 1]), 1: (q[:, 0], q[:, 2]), 2: (q[:, 0], q[:, 1])}[axis]
             uv[idx, 0], uv[idx, 1] = u / uv_scale, v / uv_scale
-            own = face_uvs[p.index] if face_uvs else None
+            own = marked.get(tuple(sorted(p.vertices))) if marked else None
             if own:
-                assert list(p.vertices) == list(faces[p.index]), 'face order changed'
-                uv[idx] = own
+                uv[idx] = [own[i] for i in p.vertices]
         layer.data.foreach_set('uv', uv.ravel())
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)

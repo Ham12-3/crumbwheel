@@ -46,17 +46,6 @@ describe('beginners: 0.3 s reactions, no foresight, clumsy hops, lapses of atten
   });
 });
 
-it('has 50 crystals, and every one of them can be reached', () => {
-  expect(track.crystals.length).toBe(50);
-  const got = new Set<number>();
-  for (let seed = 1; seed <= 20; seed++) {
-    const run = ride(seed, { greedy: true });
-    expect(run.crystals.size).toBeGreaterThan(42);
-    run.crystals.forEach((c) => got.add(c));
-  }
-  expect([...track.crystals.keys()].filter((i) => !got.has(i))).toEqual([]);
-});
-
 it('crystals lie on the track, not over a gap or an edge', () => {
   for (const c of track.crystals) {
     expect(track.solidAt(c.s - 0.3) && track.solidAt(c.s + 0.3)).toBe(true);

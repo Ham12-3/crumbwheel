@@ -13,6 +13,7 @@ import type { Materials } from './materials.ts';
 import type { House, OnRoof, Place } from './places.ts';
 import { LINE_HIGH } from './perils.ts';
 import { NO_AO_LAYER } from './post.ts';
+import { TABLE_HALF, TABLE_PITCH, TABLE_TALL, layTable } from './tea.ts';
 import { Scatter, complete, seeded } from './scatter.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
@@ -59,6 +60,8 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   /** What a trestle can stand on under a point, or null where there is only fog. */
   const ground = (x: number, z: number): number | null => {
     if (place.bakery && x < 28.5 && z > -3.2) return null;
+    const { table } = place;
+    if (table && x > table.from - 0.3 && Math.abs(z - table.z) < TABLE_HALF) return table.top + 0.2;
     const wall = place.parapets.find((w) => Math.abs(w.x - x) < 3.2);
     const house = place.houses.find((h) => x >= h.from && x <= h.to);
     const slope = Math.abs(z) * Math.tan(PITCH);
@@ -268,6 +271,18 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
       between(mid(feet[0]!, 0.35), mid(feet[1]!, 0.9), 0.8);
       between(mid(feet[1]!, 0.35), mid(feet[0]!, 0.9), 0.8);
     }
+  }
+  if (place.table) {
+    layTable(track, place, field, at, between, !!stage.festive);
+    // The terrace itself: paving, on walls that go down into the fog.
+    const { from, count, z, top } = place.table;
+    const [x0, x1, z0, z1, y1, y0] = [from - 4, from + count * TABLE_PITCH + 34, z - 46, z + 46, top - TABLE_TALL, -70];
+    const uv = [x0, z0, x1, z0, x1, z1, x0, z1].map((u) => u / 9);
+    block('stone', [x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1], [0, 2, 1, 0, 3, 2], uv);
+    const up = y1 / 9;
+    const low = y0 / 9;
+    block('stone', [x0, y1, z1, x1, y1, z1, x1, y0, z1, x0, y0, z1], [0, 2, 1, 0, 3, 2], [x0 / 9, up, x1 / 9, up, x1 / 9, low, x0 / 9, low]);
+    block('stone', [x0, y1, z0, x1, y1, z0, x1, y0, z0, x0, y0, z0], [0, 1, 2, 0, 2, 3], [x0 / 9, up, x1 / 9, up, x1 / 9, low, x0 / 9, low]);
   }
   if (place.alley) {
     // Two long canes under the road, resting on the party wall at each side.

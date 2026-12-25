@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const TEXTURES = ['biscuit_m', 'biscuit_n', 'crumb_m', 'crumb_n', 'crust_m', 'crust_n', 'fog', 'slate_m', 'slate_n', 'stone_m', 'stone_n', 'wall_m', 'wall_n', 'wood_m', 'wood_n'] as const;
 export type TextureName = (typeof TEXTURES)[number];
-export type Textures = Record<TextureName, THREE.Texture>;
+export type Textures = Record<TextureName, THREE.Texture> & { /** Only with the tea things. */ spray_m?: THREE.Texture };
 /** One model: its pieces, each with the name of the material it wants. */
 export type Prop = { geometry: THREE.BufferGeometry; material: string }[];
 export interface Assets {
@@ -29,12 +29,12 @@ function pieces(root: THREE.Object3D): Record<string, Prop> {
   return out;
 }
 
-export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false, perils = false): Promise<Assets> {
+export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false, perils = false, tea = false): Promise<Assets> {
   const base = import.meta.env.BASE_URL;
   const ktx = new KTX2Loader().setTranscoderPath(`${base}basis/`).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [maps, props, sill, mouse, xmas, danger] = await Promise.all([
-    Promise.all(TEXTURES.map(async (name) => {
+  const [maps, props, sill, mouse, xmas, danger, service] = await Promise.all([
+    Promise.all([...TEXTURES, ...(tea ? ['spray_m' as const] : [])].map(async (name) => {
       const t = await ktx.loadAsync(`${base}textures/${name}.ktx2`);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = THREE.NoColorSpace;
@@ -46,10 +46,11 @@ export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false
     gltf.loadAsync(`${base}models/mouse.glb`),
     festive ? gltf.loadAsync(`${base}models/festive.glb`) : null,
     perils ? gltf.loadAsync(`${base}models/perils.glb`) : null,
+    tea ? gltf.loadAsync(`${base}models/tea.glb`) : null,
   ]);
   ktx.dispose();
   const parts = pieces(mouse.scene);
-  const kit = { ...pieces(props.scene), ...pieces(sill.scene), ...(xmas ? pieces(xmas.scene) : {}), ...(danger ? pieces(danger.scene) : {}) };
+  const kit = { ...pieces(props.scene), ...pieces(sill.scene), ...(xmas ? pieces(xmas.scene) : {}), ...(danger ? pieces(danger.scene) : {}), ...(service ? pieces(service.scene) : {}) };
   // Give every piece the same attributes, so one material can serve several.
   for (const list of [...Object.values(kit), ...Object.values(parts)]) for (const { geometry: g } of list) complete(g);
   let bones: string[] = [];
