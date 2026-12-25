@@ -5,7 +5,7 @@
 
 **It is online.** Play at https://crumbwheel.vercel.app. The code is at https://github.com/Ham12-3/crumbwheel (public), and every push to `master` puts a new version online.
 
-**The Christmas film** is [video/crumbwheel-merry-christmas.mp4](video/crumbwheel-merry-christmas.mp4): 60 s, 1080x1080, 60 fps. Every frame is the real game ridden by the bot, with special camera places for five shots. The sound is the game's own, over "We Wish You a Merry Christmas" (traditional) played by our own instruments.
+**The Christmas film** is [video/crumbwheel-merry-christmas.mp4](video/crumbwheel-merry-christmas.mp4): 60 s, 1080x1080, 60 fps. Every frame is the real game ridden by the bot, with special camera places for five shots. The sound is the game's own, over "We Wish You a Merry Christmas" (traditional) played by our own instruments. [video/crumbwheel-merry-christmas-wide.mp4](video/crumbwheel-merry-christmas-wide.mp4) is the 16:9 version (1920x1080, `WIDE=1`), filmed after all three levels were decorated.
 
 ## Next
 M5, but only once levels 2 and 3 have been played and approved. Still open from M3: the first two bends, the quiet alley and the two similar hops on level 1.
