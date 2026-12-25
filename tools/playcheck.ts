@@ -176,6 +176,27 @@ await Promise.all([
     await press('hop');
     await wait(120);
     check('touch: the Hop button hops', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
+    // The usability test, from its first words to the text a tester sends.
+    await p.js('localStorage.clear()');
+    await p.open('/?test&track=sill', 390, 844, true);
+    await wait(300);
+    const early = await rider(p, 's');
+    await press('Start');
+    await press('Slide a thumb');
+    await wait(1500);
+    check('test: the ride waits for Start, then the usual question, then rides', early < 1.1 && (await rider(p, 's')) > 2, await rider(p, 's'));
+    check('hint: a newcomer is told how to lean', /thumb/.test(await p.js<string>('document.querySelector("#hint").textContent')), 'shown');
+    await wait(1000);
+    await p.js('document.querySelector("#pause").click()');
+    await wait(200);
+    await press('Stop the test');
+    await wait(200);
+    await p.js(`for (const v of ['OK', 'Never fell', 'Maybe']) document.querySelector('#test input[value="' + v + '"]').click()`);
+    await press('Done');
+    const sent = await p.js<string>('document.querySelector("#test textarea").value');
+    const data = JSON.parse(sent.split('DATA ')[1]!) as { steer: string; rides: { pauses: number }[]; answers: { sill: { again: string } } };
+    check('test: the results hold the ride and the answers, and no address or name', data.steer === 'thumb' && data.rides.length === 1 && data.rides[0]!.pauses === 1 && data.answers.sill.again === 'Maybe' && !/http|Mozilla/.test(sent), sent.split('\n')[2]);
+    await p.js('localStorage.clear(); localStorage.setItem("crumbwheel.steer", "slide")');
     // Next visit it remembers. Then over to tilt from the pause panel.
     await p.open('/?track=m1&touch=2', 844, 390, true);
     await wait(300);
@@ -190,7 +211,7 @@ await Promise.all([
     await wait(500);
     check('tilt: riding, and the Hop button makes way', (await p.js<boolean>('document.querySelector("#start").hidden && document.querySelector("#hop").hidden')) && (await rider(p, 's')) > 1, await rider(p, 's'));
     await tiltTo(45, 14);
-    await wait(300);
+    await wait(400);
     const right = await rider(p, 'phi');
     check('tilt: right edge down leans right', right > 0.05, right);
     await tiltTo(45, 0);

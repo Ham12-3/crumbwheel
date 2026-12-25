@@ -33,7 +33,7 @@ export class Player {
   private nextCrumb = 0;
   private nextSqueak = 0;
   private city = { bell: 9, train: 34, song: 4, chirp: 7, coo: 15 };
-  private seen = { spawns: 0, landings: 0, falls: 0, sugar: 0, lantern: -1, hopped: false, finished: false, thumps: 0, visits: 0, snapped: 0, gull: 0, hit: false, clock: 0 };
+  private seen = { spawns: 0, landings: 0, falls: 0, sugar: 0, lantern: -1, hopped: false, finished: false, thumps: 0, bumps: 0, visits: 0, snapped: 0, gull: 0, hit: false, clock: 0 };
   private cracked: number[] = [];
   private nextFlap = 0;
   private streak = 0;
@@ -71,7 +71,7 @@ export class Player {
   private start(run: Run, now: number): void {
     this.started = true;
     this.nextBar = now + 1.2;
-    this.seen = { ...this.seen, spawns: run.spawns, landings: run.rider.landings, falls: run.falls.length, sugar: run.crystals.size, lantern: run.lantern, thumps: run.rider.thumps, visits: run.hazards.gull.visits, clock: run.hazards.clock };
+    this.seen = { ...this.seen, spawns: run.spawns, landings: run.rider.landings, falls: run.falls.length, sugar: run.crystals.size, lantern: run.lantern, thumps: run.rider.thumps, bumps: run.rider.bumps, visits: run.hazards.gull.visits, clock: run.hazards.clock };
     for (const k of Object.keys(this.city) as (keyof typeof this.city)[]) this.city[k] += now;
     // The echo goes to the world bus: it belongs to the street, not to the mouse.
     this.echo.connect(this.buses.world);
@@ -214,6 +214,11 @@ export class Player {
     }
     if (r.hopped && !s.hopped) this.play('hop', now, 0.32, { rate: this.span(0.94, 1.08), echo: 0.05 });
     s.hopped = r.hopped;
+    if (r.bumps < s.bumps) s.bumps = r.bumps;
+    if (r.bumps > s.bumps) {
+      s.bumps = r.bumps;
+      this.play(this.take('thump'), now, 0.2, { rate: this.span(1.15, 1.3), pan: Math.sign(r.e) * 0.25 });
+    }
     if (r.landings > s.landings) {
       s.landings = r.landings;
       const hard = clamp(r.impact / 5, 0.1, 1);

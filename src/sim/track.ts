@@ -1,5 +1,5 @@
 /** A track is a centre line sampled every 10 cm, built from straights and eased bends. */
-import { clamp, lerp, rad } from './math.ts';
+import { clamp, lerp, rad, smoothstep } from './math.ts';
 import { tuning } from './tuning.ts';
 import type { SurfaceName } from './tuning.ts';
 
@@ -26,6 +26,8 @@ export interface Piece {
   /** Tea on the road. */
   tea?: boolean;
   lantern?: boolean;
+  /** The waffle's edge is rolled up along here, so the biscuit bumps along it instead of going over. */
+  kerb?: boolean;
   /** Fastest speed this piece is meant to be ridden at. */
   speed?: number;
   name?: string;
@@ -76,6 +78,7 @@ export class Track {
   readonly planks: Plank[] = [];
   readonly spoons: Spoon[] = [];
   readonly winds: Wind[] = [];
+  readonly kerbs: { from: number; to: number }[] = [];
   readonly gulls: { s: number; side: -1 | 1 }[] = [];
   readonly marks: Record<string, { from: number; to: number }> = {};
   readonly length: number;
@@ -118,6 +121,11 @@ export class Track {
       for (const q of p.spoons ?? []) this.spoons.push({ s: from * DS + q.at, reach: q.reach ?? 1.7, period: q.period ?? 3.4, phase: q.phase ?? 0 });
       if (p.wind) this.winds.push({ from: from * DS, to: to * DS, push: p.wind.push, period: p.wind.period ?? 4.5, phase: p.wind.phase ?? 0 });
       if (p.gull) this.gulls.push({ s: from * DS + p.gull.at, side: p.gull.side });
+      if (p.kerb) {
+        const last = this.kerbs.at(-1);
+        if (last && Math.abs(last.to - from * DS) < DS / 2) last.to = to * DS;
+        else this.kerbs.push({ from: from * DS, to: to * DS });
+      }
       if (p.lantern) this.lanterns.push(from * DS + 1);
       if (p.crystals) {
         const { count, from: a, to: b = a, span: [start, end] = [0, 1] } = p.crystals;
@@ -178,6 +186,12 @@ export class Track {
     if (s < 0 || s > this.length) return false;
     for (const g of this.gaps) if (s >= g.from && s < g.to) return false;
     return true;
+  }
+
+  /** How far the edge is rolled up here: 1 along a kerb, easing to 0 over its last metre and a half. */
+  kerbAt(s: number): number {
+    for (const k of this.kerbs) if (s >= k.from && s < k.to) return smoothstep(0, 1.5, k.to - s);
+    return 0;
   }
 
   /** Nearest point on the centre line, searching only near `hint` so crossing tracks never confuse it. */

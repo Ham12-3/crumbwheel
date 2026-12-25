@@ -41,12 +41,12 @@ export const sillTrack = (): Track =>
     'Bakery window sill',
     [
       // Rolling and leaning. Extra wide and very gentle, so nobody falls in the first 15 seconds.
-      { length: 26, width: 5, lantern: true, name: 'start', crystals: { count: 3, from: 0 } },
-      { radius: 20, angle: -28, ease: 6, width: 5.4, name: 'firstBend', crystals: { count: 5, from: -0.5 } },
-      { length: 8, width: 5.4 },
-      { radius: 20, angle: 28, ease: 6, width: 5.4, crystals: { count: 4, from: 0.5 } },
+      { length: 26, width: 5, lantern: true, name: 'start', crystals: { count: 3, from: 0 }, kerb: true },
+      { radius: 20, angle: -28, ease: 6, width: 5.4, name: 'firstBend', crystals: { count: 5, from: -0.5 }, kerb: true },
+      { length: 8, width: 5.4, kerb: true },
+      { radius: 20, angle: 28, ease: 6, width: 5.4, crystals: { count: 4, from: 0.5 }, kerb: true },
       // Hopping. The first crack is narrow enough to roll over, so missing it costs only a wobble.
-      { length: 14, lantern: true, name: 'crackAhead' },
+      { length: 14, lantern: true, name: 'crackAhead', kerb: true },
       { length: 0.7, gap: true, name: 'crack' },
       { length: 4 },
       { length: 7, crystals: { count: 4, from: 0 } },
@@ -99,12 +99,12 @@ export const linesTrack = (): Track =>
   new Track(
     'Washing lines',
     [
-      { length: 20, width: 4.6, lantern: true, name: 'start', crystals: { count: 3, from: 0 } },
-      { radius: 19, angle: 26, ease: 6, width: 5, crystals: { count: 3, from: 0.5 } },
-      { length: 5, width: 5 },
-      { radius: 19, angle: -26, ease: 6, width: 5 },
+      { length: 20, width: 4.6, lantern: true, name: 'start', crystals: { count: 3, from: 0 }, kerb: true },
+      { radius: 19, angle: 26, ease: 6, width: 5, crystals: { count: 3, from: 0.5 }, kerb: true },
+      { length: 5, width: 5, kerb: true },
+      { radius: 19, angle: -26, ease: 6, width: 5, kerb: true },
       // Planks. Wide and slow to snap: roll on and nothing happens, stop and they go.
-      { length: 9, lantern: true, name: 'planksAhead' },
+      { length: 9, lantern: true, name: 'planksAhead', kerb: true },
       { length: 12, width: 4, surface: 'wafer', planks: { count: 4, fuse: 2.2 }, name: 'planks', crystals: { count: 4, from: 0 } },
       { length: 9 },
       { radius: 14, angle: -32, ease: 5, crystals: { count: 3, from: -0.5 } },
@@ -159,10 +159,10 @@ export const chimneysTrack = (): Track =>
   new Track(
     'Chimney row',
     [
-      { length: 22, width: 4.8, lantern: true, name: 'start', crystals: { count: 3, from: 0 } },
-      { radius: 18, angle: -30, ease: 6, width: 5, crystals: { count: 3, from: -0.5 } },
-      { length: 5, width: 5 },
-      { radius: 18, angle: 30, ease: 6, width: 5 },
+      { length: 22, width: 4.8, lantern: true, name: 'start', crystals: { count: 3, from: 0 }, kerb: true },
+      { radius: 18, angle: -30, ease: 6, width: 5, crystals: { count: 3, from: -0.5 }, kerb: true },
+      { length: 5, width: 5, kerb: true },
+      { radius: 18, angle: 30, ease: 6, width: 5, kerb: true },
       // Its first visit: a long, wide, straight road with nothing else to think about.
       { length: 34, width: 5.2, lantern: true, gull: { at: 6, side: -1 }, name: 'gull', crystals: { count: 4, from: 0, span: [0.62, 1] } },
       { length: 10, width: 4.6, name: 'afterGull' },

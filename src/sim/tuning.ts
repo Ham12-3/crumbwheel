@@ -93,8 +93,10 @@ export const tuning = {
     /** Seconds the mouse takes to calm down again. */
     calmDown: 0.5,
   },
-  /** Things that act on the ride from level 2 on. The riding numbers above stay as approved in M1. */
+  /** Things that act on the ride besides the player. The riding numbers above stay as approved in M1. */
   hazard: {
+    /** The rolled-up edge on the first stretch of a level: where it stops the wheel, how high it is, and what a bump costs. */
+    kerb: { inset: 0.42, height: 0.24, keep: 0.94, turnBack: 0.25 },
     spoon: {
       /** How far along and across the road a bowl reaches, in metres. */
       length: 0.4,

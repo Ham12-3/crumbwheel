@@ -6,3 +6,4 @@ art/build/
 __pycache__/
 .vercel
 .env*
+usability/results/

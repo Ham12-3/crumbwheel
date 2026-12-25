@@ -1,6 +1,8 @@
 /** The little that is written on the screen: time, crystals, a card at the finish, and a pause panel for sound and motion. */
 import type { Sound } from '../audio/sound.ts';
+import type { RiderInput } from '../sim/rider.ts';
 import type { Run } from '../sim/run.ts';
+import type { AssistMode } from '../sim/tuning.ts';
 import type { Input } from './input.ts';
 
 const clockText = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -19,12 +21,16 @@ export interface HudHooks {
   again: () => void;
   reducedMotion: () => boolean;
   setReducedMotion: (on: boolean) => void;
+  setHelp: (mode: AssistMode) => void;
   input: Input;
 }
 
 /** A phone or tablet: something mostly used with fingers. */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const STEER = 'crumbwheel.steer';
+/** Set once someone has leaned and hopped, so nobody is told twice. */
+const KNOWS = 'crumbwheel.knows';
+const HELP: [AssistMode, string][] = [['cosy', 'More'], ['classic', 'Normal'], ['pure', 'None']];
 
 export class Hud {
   paused = false;
@@ -40,6 +46,10 @@ export class Hud {
   private readonly start = make('div', { id: 'start', hidden: true, role: 'dialog', ariaLabel: 'How to steer' });
   private readonly hopper = make('button', { id: 'hop', type: 'button', textContent: 'Hop', hidden: true });
   private readonly thumb = make('div', { id: 'thumb', hidden: true, ariaHidden: 'true' }, [make('i')]);
+  private readonly hint = make('div', { id: 'hint', hidden: true });
+  private leaned = 0;
+  private hopped = false;
+  private knows = false;
   private mute!: HTMLInputElement;
   private tilting: HTMLInputElement | null = null;
   private taken = 0;
@@ -50,7 +60,12 @@ export class Hud {
     this.hooks = hooks;
     this.sugar.append(make('b', { ariaHidden: 'true' }), this.count);
     this.build();
-    document.body.append(this.clock, this.sugar, this.button, this.card, this.thumb, this.hopper, this.panel, this.start);
+    document.body.append(this.clock, this.sugar, this.button, this.card, this.hint, this.thumb, this.hopper, this.panel, this.start);
+    try {
+      this.knows = localStorage.getItem(KNOWS) !== null;
+    } catch {
+      // Then it explains again.
+    }
     this.hopper.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       hooks.input.hop();
@@ -72,6 +87,7 @@ export class Hud {
   }
 
   hide(): void {
+    this.knows = true;
     for (const el of [this.clock, this.sugar, this.button]) el.hidden = true;
   }
 
@@ -142,10 +158,12 @@ export class Hud {
       input.addEventListener('change', () => change(input.checked));
       return [make('label', {}, [name, input]), input];
     };
-    const [muteRow, mute] = tick('Mute (M)', sound.volumes.muted, (on) => sound.set({ muted: on }));
+    const [muteRow, mute] = tick(TOUCH ? 'Mute' : 'Mute (M)', sound.volumes.muted, (on) => sound.set({ muted: on }));
     this.mute = mute;
     const [motionRow] = tick('Reduced motion', this.hooks.reducedMotion(), this.hooks.setReducedMotion);
-    const rows = [muteRow, motionRow];
+    const help = make('select', {}, HELP.map(([value, textContent]) => make('option', { value, textContent, selected: value === this.hooks.run.mode })));
+    help.addEventListener('change', () => this.hooks.setHelp(help.value as AssistMode));
+    const rows = [make('label', {}, ['Balance help', help]), muteRow, motionRow];
     if (TOUCH) {
       const [row, input] = tick('Tilt to steer', false, (on) => void this.steer(on ? 'tilt' : 'slide').then((ok) => {
         input.checked = ok && on;
@@ -177,6 +195,8 @@ export class Hud {
     this.paused = on;
     this.panel.hidden = !on;
     this.hooks.sound.pause(on);
+    // However the phone is held now is the new level.
+    if (!on) this.hooks.input.tilt.settle();
     if (on) this.panel.querySelector('button')!.focus();
     else (document.activeElement as HTMLElement | null)?.blur();
   }
@@ -187,7 +207,36 @@ export class Hud {
     return next ? [make('a', { href: next.href, textContent: `Next: ${next.name}` })] : [];
   }
 
-  update(now: number): void {
+  /** The two things to know, each said when it is needed and gone once it is done. */
+  private teach(keys: RiderInput | null): void {
+    const { run, input } = this.hooks;
+    const r = run.rider;
+    if (this.knows) return;
+    if (!keys || this.paused || this.waiting || run.phase !== 'riding') {
+      this.hint.hidden = true;
+      return;
+    }
+    if (Math.abs(keys.lean) > 0.2) this.leaned++;
+    if (r.hopped) this.hopped = true;
+    const tilting = input.tilt.lean !== null;
+    let say = '';
+    if (this.leaned < 20) say = run.time < 0.4 ? '' : input.padSeen ? '' : tilting ? 'Tilt to lean' : TOUCH ? 'Slide your thumb to lean' : 'Lean with ← →';
+    else if (!this.hopped && run.track.gaps.some((g) => g.from > r.s && g.from < r.s + 16)) say = TOUCH ? 'Tap to hop' : input.padSeen ? 'A to hop' : 'Space to hop';
+    if (say) this.hint.textContent = say;
+    this.hint.hidden = !say;
+    if (this.leaned >= 20 && this.hopped) {
+      this.knows = true;
+      this.hint.hidden = true;
+      try {
+        localStorage.setItem(KNOWS, 'yes');
+      } catch {
+        // It holds for this visit.
+      }
+    }
+  }
+
+  update(now: number, keys: RiderInput | null): void {
+    this.teach(keys);
     const { run } = this.hooks;
     const total = run.track.crystals.length;
     const t = run.time;

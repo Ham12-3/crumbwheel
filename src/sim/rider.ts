@@ -1,5 +1,5 @@
 /** The biscuit and the mouse: two linked bodies moving over a track. No three.js here. */
-import { clamp, rad } from './math.ts';
+import { clamp, rad, wrapAngle } from './math.ts';
 import { muscleTorque, stepLean, yawRateFor } from './balance.ts';
 import { biteSag, biteThump } from './hazards.ts';
 import type { Bite, Hazards } from './hazards.ts';
@@ -56,6 +56,8 @@ export interface Rider {
   /** Counts every slap of a flat spot on the road, and how hard the last one was. */
   thumps: number;
   thump: number;
+  /** Counts every bump against a rolled-up edge. */
+  bumps: number;
 }
 
 export function spawnRider(track: Track, s: number, speed: number): Rider {
@@ -66,7 +68,7 @@ export function spawnRider(track: Track, s: number, speed: number): Rider {
     phi: 0, w: 0, tilt: 0, tiltRate: 0, groundTilt: 0, wheelAngle: 0,
     grounded: true, sinceGround: 0, hopped: false, hopBuffer: 0,
     s, e: 0, sink: 0, impact: 0, landings: 0,
-    bites: [], soggy: 0, thumps: 0, thump: 0,
+    bites: [], soggy: 0, thumps: 0, thump: 0, bumps: 0,
   };
 }
 
@@ -137,6 +139,27 @@ export function stepRider(
   const at = track.locate(r.x, r.z, r.s);
   r.s = at.s;
   r.e = at.e;
+  // The rolled-up edge turns the wheel back along the road. A hop still clears it.
+  const kerb = track.kerbAt(r.s);
+  if (kerb > 0.5 && r.y - here.y < h.kerb.height) {
+    const limit = here.width / 2 - h.kerb.inset;
+    if (Math.abs(r.e) > limit) {
+      const side = Math.sign(r.e);
+      const out = side * wrapAngle(r.psi - here.heading);
+      if (out > 0) {
+        r.psi -= side * out * (1 + h.kerb.turnBack);
+        if (out > 0.04) {
+          r.bumps++;
+          r.v *= h.kerb.keep;
+        }
+      }
+      r.slip = 0;
+      r.e = side * limit;
+      const p = track.point(r.s, r.e);
+      r.x = p.x;
+      r.z = p.z;
+    }
+  }
   const turned = r.wheelAngle;
   r.wheelAngle += (r.v / tuning.wheel.radius) * dt;
 

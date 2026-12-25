@@ -63,12 +63,17 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
   const half = track.at((from + to) / 2).width / 2;
   const inner: number[] = [];
   const reach = half - 0.17;
+  const kerbed = track.kerbAt(from) > 0 || track.kerbAt(to) > 0;
   for (let k = -Math.ceil(half / pitch); k <= half / pitch; k++) for (const o of STOPS[detail]) {
     const e = k * pitch + o;
     if (Math.abs(e) < reach) inner.push(e);
   }
+  // A rolled edge needs its own points to be round.
+  if (kerbed) for (const o of detail ? [0.44, 0.26] : [0.46, 0.42, 0.36, 0.3, 0.24]) inner.push(half - o, o - half);
+  inner.sort((a, b) => a - b);
   for (const [s, drop] of rows) {
     const q = track.at(s);
+    const rolled = track.kerbAt(s);
     const ragged = (side: number): number =>
       noise2(s * 1.3, side * 9, 1) * 0.045 + noise2(s * 4.7, side * 9, 2) * 0.03 + noise2(s * 13, side * 9, 3) * 0.014 - Math.max(0, noise2(s * 0.9, side * 5, 4) - 0.55) * 0.3;
     // [side offset, height below the top, 1 = pale edge, distance walked round the edge]
@@ -92,6 +97,12 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
         const depth = DEPTH * (0.45 + 0.55 * smoothstep(0.3, 0.55, edge)) * (1 + 0.1 * noise2(s * 0.7, e * 0.7, 5));
         down = depth * (1 - h);
       }
+      const roll = rolled * Math.sin(Math.PI * clamp((0.47 - edge) / 0.52, 0, 1)) ** 0.7;
+      if (roll > 0 && y < 0) {
+        down *= 1 - Math.min(1, roll * 1.6);
+        h = Math.max(h, roll);
+      }
+      const lift = roll * tuning.hazard.kerb.height * (1 + 0.12 * noise2(s * 1.9, e, 9));
       const lump = 0.009 * noise2(s * 3.1, e * 3.1, 6) + 0.006 * noise2(s * 8.3, e * 8.3, 7) - 0.011;
       const cell = hash2(Math.floor(s / pitch), Math.floor(e / pitch) + 40, 8);
       down = drop === THICKNESS ? THICKNESS : Math.max(down, drop) - lump * (y > 0.1 ? 1.6 : 1);
@@ -99,8 +110,8 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
       const z = Math.cos(q.heading) * e;
       const torn = drop > 0 && broken[s < (from + to) / 2 ? 0 : 1];
       const along = bite(s, e) + (torn && drop > 0.05 ? Math.sign((from + to) / 2 - s) * 0.05 * noise2(e * 6, down * 9 + seed, 24) : 0);
-      position.push(q.x + x + Math.cos(q.heading) * along, q.y - down, q.z + z + Math.sin(q.heading) * along);
-      color.push(torn ? 0.4 : h, Math.max(pale, torn ? 1 : 0, 0.35 * smoothstep(0.34, 0.16, edge)), clamp(baked + (cell - 0.5) * 0.34, 0, 1));
+      position.push(q.x + x + Math.cos(q.heading) * along, q.y - down + (drop < 0.3 ? lift : 0), q.z + z + Math.sin(q.heading) * along);
+      color.push(torn ? 0.4 : h, Math.max(pale, torn ? 1 : 0, 0.75 * roll, 0.35 * smoothstep(0.34, 0.16, edge)), clamp(baked + (cell - 0.5) * 0.34, 0, 1));
       // Pocket walls use up texture too, or it would smear down them.
       // Each axis counts only its own walls. Sharing the depth between both ran the texture down at a slant.
       const wall = (u: number): number => (y < 0 ? DEPTH * (1 - ridgeAt(u)) : 0);

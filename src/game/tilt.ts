@@ -2,19 +2,24 @@
 import { clamp } from '../sim/math.ts';
 
 /** Degrees of tilt for full lean, and how far off level still counts as straight. */
-const FULL = 20;
+const FULL = 26;
 const DEAD = 1.5;
+/** Nobody holds a phone quite level, so however it is held at the start counts as level, up to this many degrees. */
+const CROOKED = 10;
 /** Seconds. Takes the tremble out of a hand without feeling late. */
 const EASE = 0.03;
 
 /** `beta` and `gamma` as the browser gives them, and how far the picture is turned on the phone: 0, 90, 180 or 270 degrees. */
-export function leanFromTilt(beta: number, gamma: number, turned: number): number {
+export function tiltDegrees(beta: number, gamma: number, turned: number): number {
   const [b, g] = [(beta * Math.PI) / 180, (gamma * Math.PI) / 180];
   // Which way is up, along the phone's own short and long sides.
   const [x, y] = [-Math.cos(b) * Math.sin(g), Math.sin(b)];
   const right = { 0: x, 90: -y, 180: -x, 270: y }[((turned % 360) + 360) % 360] ?? x;
   // The right-hand edge dips below level when you tilt to the right.
-  const deg = (Math.asin(clamp(-right, -1, 1)) * 180) / Math.PI;
+  return (Math.asin(clamp(-right, -1, 1)) * 180) / Math.PI;
+}
+
+export function leanFromTilt(deg: number): number {
   return clamp((Math.sign(deg) * Math.max(0, Math.abs(deg) - DEAD)) / (FULL - DEAD), -1, 1);
 }
 
@@ -27,6 +32,9 @@ export class Tilt {
   /** The latest reading. A phone held still sends no more, so `lean` has to finish the move by itself. */
   private heard = 0;
   private last = 0;
+  /** The latest reading in degrees, and the one that counts as level. */
+  private deg = 0;
+  private level = 0;
   private on = false;
   private awake: { release: () => Promise<void> } | null = null;
 
@@ -53,8 +61,16 @@ export class Tilt {
       this.stop();
       return false;
     }
+    this.settle();
     void this.stayAwake();
     return true;
+  }
+
+  /** Takes the way the phone is held now as level. */
+  settle(): void {
+    if (this.lean === null) return;
+    this.level = clamp(this.deg, -CROOKED, CROOKED);
+    this.heard = this.lean = leanFromTilt(this.deg - this.level);
   }
 
   stop(): void {
@@ -68,7 +84,8 @@ export class Tilt {
   private readonly hear = (e: DeviceOrientationEvent): void => {
     if (e.beta === null || e.gamma === null) return;
     const turned = screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0;
-    this.heard = leanFromTilt(e.beta, e.gamma, turned);
+    this.deg = tiltDegrees(e.beta, e.gamma, turned);
+    this.heard = leanFromTilt(this.deg - this.level);
     this.lean ??= this.heard;
   };
 

@@ -17,6 +17,8 @@ export class Input {
   /** The thumb that steers, wherever it came down. */
   thumb: Thumb | null = null;
   readonly tilt = new Tilt();
+  /** Whether a gamepad has steered this visit. */
+  padSeen = false;
   private padHop = false;
   private padRetry = false;
   private padPause = false;
@@ -76,6 +78,7 @@ export class Input {
     const pad = navigator.getGamepads?.().find((p) => p?.connected);
     if (pad) {
       const x = pad.axes[0] ?? 0;
+      if (Math.abs(x) > 0.12) this.padSeen = true;
       if (Math.abs(x) > 0.12) lean = Math.sign(x) * ((Math.abs(x) - 0.12) / 0.88);
       const drive = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
       if (Math.abs(drive) > 0.05) throttle = drive;

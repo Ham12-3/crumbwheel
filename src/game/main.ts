@@ -27,6 +27,7 @@ import { T } from './art/tsl.ts';
 import { AutoScale, pickQuality } from './art/quality.ts';
 import { CORNER_VIEWS, SCENES, contactSheet } from './shots.ts';
 import { Tumbles } from './tumble.ts';
+import { UserTest } from './usertest.ts';
 import { blendPose } from './view.ts';
 import type { Pose } from './view.ts';
 import { buildWorld } from './world.ts';
@@ -207,6 +208,21 @@ try {
 } catch {
   // Then the system setting decides.
 }
+const HELP = 'crumbwheel.help';
+function setHelp(help: AssistMode): void {
+  run.mode = help;
+  try {
+    localStorage.setItem(HELP, help);
+  } catch {
+    // It holds for this visit.
+  }
+}
+try {
+  const wish = localStorage.getItem(HELP);
+  if (!mode && wish && ['cosy', 'classic', 'pure'].includes(wish)) run.mode = wish as AssistMode;
+} catch {
+  // Then it is Normal.
+}
 const panel = new DebugPanel({
   run, stats,
   reducedMotion: () => view.reducedMotion,
@@ -220,7 +236,9 @@ const levels = LEVELS.map((id) => {
   q.set('track', id);
   return { name: TRACKS[id]().name, href: `?${q}`, here: id === trackId };
 });
-const hud = new Hud({ run, sound, festive, levels, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion, input });
+const hud = new Hud({ run, sound, festive, levels, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion, setHelp, input });
+/** ?test: a usability session, for people trying the game for the first time. */
+const userTest = query.has('test') ? new UserTest(trackId, levels[levels.findIndex((l) => l.here) + 1]?.href, run, hud, input) : null;
 
 let previous = 0;
 let debt = 0;
@@ -233,6 +251,7 @@ function frame(now: number): void {
   // After a long pause (a hidden tab), carry on rather than jump.
   const dt = Math.min(elapsed / 1000, 0.1);
   const keys = input.read();
+  const pressed = { ...keys };
   if (input.takePause()) hud.pause(!hud.paused);
   const retry = input.takeRetry();
   const still = hud.paused || hud.waiting;
@@ -256,11 +275,12 @@ function frame(now: number): void {
   }
   present(debt / DT, still ? 0 : dt);
   sound.follow(run);
+  userTest?.follow(run, pressed, elapsed);
   draw();
   if (!query.has('fixed') && auto.frame(elapsed)) resize();
   cost.push(performance.now() - started);
   if (cost.length > 20000) cost.splice(0, 10000);
-  hud.update(now / 1000);
+  hud.update(now / 1000, bot ? null : pressed);
   panel.update();
 }
 
@@ -313,7 +333,8 @@ if (shot && SCENES[shot]) {
   view.cut(pose, track);
   present(1, 0);
   await warmUp();
-  if (!bot) void hud.welcome();
+  if (userTest && !bot) void userTest.intro().then(() => hud.welcome());
+  else if (!bot) void hud.welcome();
   renderer.setAnimationLoop(frame);
 }
 document.documentElement.dataset.ready = 'yes';

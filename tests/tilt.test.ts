@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leanFromTilt } from '../src/game/tilt.ts';
+import { leanFromTilt, tiltDegrees } from '../src/game/tilt.ts';
 
 const rad = Math.PI / 180;
 /** What the browser reports for a phone turned `turned`, leant back `back` degrees from flat, then steered `roll` degrees to the right. */
@@ -15,12 +15,12 @@ function held(turned: number, back: number, roll: number): [number, number] {
 
 describe.each([0, 90, 180, 270])('phone turned %i degrees', (turned) => {
   it.each([0, 30, 60, 85])('steers the same leant back %i degrees', (back) => {
-    const at = (roll: number): number => leanFromTilt(...held(turned, back, roll), turned);
+    const at = (roll: number): number => leanFromTilt(tiltDegrees(...held(turned, back, roll), turned));
     expect(at(0)).toBeCloseTo(0, 6);
     expect(at(1)).toBeCloseTo(0, 6);
-    expect(at(10)).toBeCloseTo(8.5 / 18.5, 3);
-    expect(at(-10)).toBeCloseTo(-8.5 / 18.5, 3);
-    expect(at(25)).toBe(1);
-    expect(at(-25)).toBe(-1);
+    expect(at(10)).toBeCloseTo(8.5 / 24.5, 3);
+    expect(at(-10)).toBeCloseTo(-8.5 / 24.5, 3);
+    expect(at(27)).toBe(1);
+    expect(at(-27)).toBe(-1);
   });
 });
