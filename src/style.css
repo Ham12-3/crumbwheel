@@ -80,3 +80,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #c9cfd4; fon
 @media (pointer: coarse) { #hint { bottom: max(150px, 24%); } }
 @media (max-height: 500px) { #hint { bottom: 24px; } }
 #panel select { min-height: 36px; padding: 0 10px; border: 1px solid #b8a48f; border-radius: 4px; background: #fffaf2; color: inherit; font: inherit; }
+/* Medals are little biscuits. */
+.coin { display: inline-block; width: 0.72em; height: 0.72em; margin-left: 0.35em; border-radius: 50%; border: 0.08em dotted #2b232066; vertical-align: -0.03em; }
+.coin.gold { background: #e0a92e; }
+.coin.silver { background: #b9c0c4; }
+.coin.bronze { background: #b8713c; }
+#panel nav .coin { width: 16px; height: 16px; margin-left: 10px; }

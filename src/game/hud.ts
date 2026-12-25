@@ -4,6 +4,7 @@ import type { RiderInput } from '../sim/rider.ts';
 import type { Run } from '../sim/run.ts';
 import type { AssistMode } from '../sim/tuning.ts';
 import type { Input } from './input.ts';
+import type { Medal } from './records.ts';
 
 const clockText = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, children: (Node | string)[] = []): HTMLElementTagNameMap[K] => {
@@ -12,12 +13,18 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
   return el;
 };
 
+/** How the ride that just ended compares. */
+export interface Result { medal: Medal | null; next: { medal: Medal; seconds: number } | null; before: number | null }
+
 export interface HudHooks {
   run: Run;
   sound: Sound;
   festive: boolean;
   /** Every level in order, and where each one lives. */
-  levels: { name: string; href: string; here: boolean }[];
+  levels: { name: string; href: string; here: boolean; medal: () => Medal | null }[];
+  result: () => Result | null;
+  ghosts: () => boolean;
+  setGhosts: (on: boolean) => void;
   again: () => void;
   reducedMotion: () => boolean;
   setReducedMotion: (on: boolean) => void;
@@ -31,6 +38,8 @@ const STEER = 'crumbwheel.steer';
 /** Set once someone has leaned and hopped, so nobody is told twice. */
 const KNOWS = 'crumbwheel.knows';
 const HELP: [AssistMode, string][] = [['cosy', 'More'], ['classic', 'Normal'], ['pure', 'None']];
+
+const coin = (medal: Medal): HTMLElement => make('b', { className: `coin ${medal}`, title: `${medal} medal`, ariaLabel: `${medal} medal` });
 
 export class Hud {
   paused = false;
@@ -46,6 +55,7 @@ export class Hud {
   private readonly start = make('div', { id: 'start', hidden: true, role: 'dialog', ariaLabel: 'How to steer' });
   private readonly hopper = make('button', { id: 'hop', type: 'button', textContent: 'Hop', hidden: true });
   private readonly thumb = make('div', { id: 'thumb', hidden: true, ariaHidden: 'true' }, [make('i')]);
+  private readonly medals: (() => void)[] = [];
   private readonly hint = make('div', { id: 'hint', hidden: true });
   private leaned = 0;
   private hopped = false;
@@ -163,7 +173,7 @@ export class Hud {
     const [motionRow] = tick('Reduced motion', this.hooks.reducedMotion(), this.hooks.setReducedMotion);
     const help = make('select', {}, HELP.map(([value, textContent]) => make('option', { value, textContent, selected: value === this.hooks.run.mode })));
     help.addEventListener('change', () => this.hooks.setHelp(help.value as AssistMode));
-    const rows = [make('label', {}, ['Balance help', help]), muteRow, motionRow];
+    const rows = [make('label', {}, ['Balance help', help]), muteRow, motionRow, tick('Ride with your ghost', this.hooks.ghosts(), this.hooks.setGhosts)[0]];
     if (TOUCH) {
       const [row, input] = tick('Tilt to steer', false, (on) => void this.steer(on ? 'tilt' : 'slide').then((ok) => {
         input.checked = ok && on;
@@ -184,7 +194,12 @@ export class Hud {
 
   private levels(): HTMLElement {
     const links = this.hooks.levels.map((l) => {
-      const a = make('a', { href: l.href, textContent: l.name });
+      const a = make('a', { href: l.href }, [l.name]);
+      this.medals.push(() => {
+        a.querySelector('b')?.remove();
+        const m = l.medal();
+        if (m) a.append(coin(m));
+      });
       if (l.here) a.setAttribute('aria-current', 'page');
       return a;
     });
@@ -194,6 +209,7 @@ export class Hud {
   pause(on: boolean): void {
     this.paused = on;
     this.panel.hidden = !on;
+    if (on) for (const m of this.medals) m();
     this.hooks.sound.pause(on);
     // However the phone is held now is the new level.
     if (!on) this.hooks.input.tilt.settle();
@@ -267,8 +283,14 @@ export class Hud {
     if (show && this.card.hidden) {
       const falls = run.falls.length;
       const again = matchMedia('(pointer: coarse)').matches ? 'Tap to ride again' : 'Hop to ride again';
-      const lines = [clockText(t), ...(total ? [`${run.crystals.size} of ${total} sugar crystals`] : []), falls === 0 ? 'No falls' : falls === 1 ? '1 fall' : `${falls} falls`];
-      this.card.replaceChildren(...(this.hooks.festive ? [make('span', { textContent: 'Merry Christmas!' })] : []), make('strong', { textContent: lines[0]! }), ...lines.slice(1).map((l) => make('span', { textContent: l })), make('em', { textContent: again }), ...this.onwards());
+      const lines = [clockText(t), `${total ? `${run.crystals.size} of ${total} crystals, ` : ''}${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : `${falls} falls`}`];
+      const res = this.hooks.result();
+      if (res) {
+        const best = res.before === null ? '' : t < res.before ? `Best yet, by ${(res.before - t).toFixed(1)} s` : `Your best is ${clockText(res.before)}`;
+        const aim = res.next ? `${res.next.medal[0]!.toUpperCase()}${res.next.medal.slice(1)} is ${clockText(res.next.seconds)}` : '';
+        if (best || aim) lines.push([best, aim].filter(Boolean).join('. '));
+      }
+      this.card.replaceChildren(...(this.hooks.festive ? [make('span', { textContent: 'Merry Christmas!' })] : []), make('strong', {}, [lines[0]!, ...(res?.medal ? [coin(res.medal)] : [])]), ...lines.slice(1).map((l) => make('span', { textContent: l })), make('em', { textContent: again }), ...this.onwards());
     }
     this.card.hidden = !show;
   }

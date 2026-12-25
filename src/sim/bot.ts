@@ -43,16 +43,17 @@ export class Bot {
 
   /**
    * `delay` is the reaction time in seconds. A `greedy` bot also steers for sugar crystals.
+   * `pace` hurries it along: 1 is an easy ride.
    * The usual bot allows for its own delay perfectly, so it shows that a level can be done, not how hard it is.
    * A `novice` cannot: it answers what it saw a moment ago, times hops badly and now and then stops paying attention.
    */
-  constructor(seed: number, options: { delay?: number; greedy?: boolean; novice?: boolean } = {}) {
+  constructor(seed: number, options: { delay?: number; greedy?: boolean; novice?: boolean; pace?: number } = {}) {
     this.delay = Math.round((options.delay ?? 0.2) / DT);
     this.greedy = options.greedy ?? false;
     this.novice = options.novice ?? false;
     this.rng = makeRng(seed);
     this.phase = this.rng() * 100;
-    this.pace = 0.92 + this.rng() * 0.14;
+    this.pace = (0.92 + this.rng() * 0.14) * (options.pace ?? 1);
   }
 
   reset(): void {

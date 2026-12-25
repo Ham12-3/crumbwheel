@@ -11,6 +11,7 @@ import type { AssistMode } from '../sim/tuning.ts';
 import { RideCamera, fadeBlockers } from './camera.ts';
 import { DebugPanel } from './debug.ts';
 import { Hud } from './hud.ts';
+import type { Result } from './hud.ts';
 import { Input } from './input.ts';
 import { Sound } from '../audio/sound.ts';
 import { MouseRig } from './mouse.ts';
@@ -18,6 +19,7 @@ import { makeMouseArt } from './art/body.ts';
 import * as places from './art/places.ts';
 import { buildRooftops } from './art/rooftops.ts';
 import { makePerils } from './art/perils.ts';
+import { makeGhost } from './art/ghost.ts';
 import { makeSugar } from './art/sugar.ts';
 import { loadAssets } from './art/assets.ts';
 import { makeFog, makeLight } from './art/light.ts';
@@ -27,6 +29,8 @@ import { T } from './art/tsl.ts';
 import { AutoScale, pickQuality } from './art/quality.ts';
 import { CORNER_VIEWS, SCENES, contactSheet } from './shots.ts';
 import { Tumbles } from './tumble.ts';
+import { GhostWriter, keepBest, loadBest, medalFor, nextMedal, roadMark } from './records.ts';
+import type { Best, Medal } from './records.ts';
 import { UserTest } from './usertest.ts';
 import { blendPose } from './view.ts';
 import type { Pose } from './view.ts';
@@ -69,7 +73,8 @@ const mouseArt = makeMouseArt(assets, looks, quality);
 const rig = new MouseRig(mouseArt);
 const tumbles = new Tumbles(track, mouseArt);
 const sugar = makeSugar(track, assets, looks);
-scene.add(world.group, sugar.group, rig.root, tumbles.group);
+const ghost = makeGhost(track);
+scene.add(world.group, sugar.group, ghost.group, rig.root, tumbles.group);
 if (perils) scene.add(perils.group);
 if (upto === 'light') {
   const clay = new THREE.MeshStandardNodeMaterial({ color: 0x9a958e, roughness: 0.9 });
@@ -109,11 +114,47 @@ function resize(): void {
 }
 addEventListener('resize', resize);
 
+/** Best rides are kept for real levels ridden by a person. */
+const road = roadMark(track);
+const ranked = (LEVELS as readonly string[]).includes(trackId);
+const onTouch = matchMedia('(pointer: coarse)').matches;
+const writer = new GhostWriter();
+let best: Best | null = null;
+/** The ghost raced this time. A new best takes its place on the next ride, not halfway through this one. */
+let rival: Best | null = null;
+let filed = false;
+let result: Result | null = null;
+let ghosts = true;
+try {
+  ghosts = localStorage.getItem('crumbwheel.ghost') !== 'off';
+  if (ranked) rival = best = loadBest(localStorage, trackId, road);
+} catch {
+  // No storage, no ghost.
+}
+function file(): void {
+  filed = true;
+  if (!ranked) return;
+  const seconds = run.time;
+  const before = best;
+  if (!bot) {
+    try {
+      keepBest(localStorage, trackId, road, seconds, writer.ghost);
+    } catch {
+      // Then it is only on the card.
+    }
+    if (!best || seconds < best.seconds) best = { seconds, road, ghost: writer.ghost };
+  }
+  result = { medal: medalFor(trackId, seconds, onTouch), next: nextMedal(trackId, seconds, onTouch), before: before?.seconds ?? null };
+}
+
 /** One fixed simulation step, plus the one-off events the picture needs to know about. */
 function tick(keys: RiderInput): void {
   before = { ...run.rider };
   const wasHopped = run.rider.hopped;
   run.step(keys);
+  writer.step(run);
+  if (run.phase === 'finished' && !filed) file();
+  if (run.phase !== 'finished') filed = false;
   const r = run.rider;
   if (run.spawns !== spawns) {
     spawns = run.spawns;
@@ -150,6 +191,8 @@ function present(alpha: number, dt: number): void {
   for (const l of world.lanterns) l.light(l.s <= run.lantern ? 1 : 0);
   world.update?.(dt, pose.x, pose.y, pose.z, run.lantern);
   perils?.update(run, dt);
+  if (run.time < 0.1) rival = best;
+  ghost.update(ghosts && run.phase !== 'finished' ? rival?.ghost ?? null : null, run.time, run.rider.s);
   sugar.update(run, dt);
   const target = new THREE.Vector3(pose.x, pose.y + 1.2, pose.z);
   fadeBlockers(view.camera.position, target, blockers);
@@ -208,6 +251,15 @@ try {
 } catch {
   // Then the system setting decides.
 }
+const GHOST = 'crumbwheel.ghost';
+function setGhosts(on: boolean): void {
+  ghosts = on;
+  try {
+    localStorage.setItem(GHOST, on ? 'on' : 'off');
+  } catch {
+    // It holds for this visit.
+  }
+}
 const HELP = 'crumbwheel.help';
 function setHelp(help: AssistMode): void {
   run.mode = help;
@@ -234,9 +286,19 @@ const levels = LEVELS.map((id) => {
   const q = new URLSearchParams(query);
   for (const k of ['shot', 'sheet', 'bot']) q.delete(k);
   q.set('track', id);
-  return { name: TRACKS[id]().name, href: `?${q}`, here: id === trackId };
+  const t = TRACKS[id]();
+  /** Read each time, because this ride may change it. */
+  const medal = (): Medal | null => {
+    try {
+      const b = loadBest(localStorage, id, roadMark(t));
+      return b && medalFor(id, b.seconds, onTouch);
+    } catch {
+      return null;
+    }
+  };
+  return { name: t.name, href: `?${q}`, here: id === trackId, medal };
 });
-const hud = new Hud({ run, sound, festive, levels, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion, setHelp, input });
+const hud = new Hud({ run, sound, festive, levels, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion, setHelp, input, ghosts: () => ghosts, setGhosts, result: () => result });
 /** ?test: a usability session, for people trying the game for the first time. */
 const userTest = query.has('test') ? new UserTest(trackId, levels[levels.findIndex((l) => l.here) + 1]?.href, run, hud, input) : null;
 
