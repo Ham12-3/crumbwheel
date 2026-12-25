@@ -30,7 +30,8 @@ export interface Piece {
   speed?: number;
   name?: string;
   /** Sugar crystals laid along this piece: how many, and how far right of centre the line starts and ends. */
-  crystals?: { count: number; from: number; to?: number };
+  /** `span` keeps the line to part of the piece, as fractions of its length. */
+  crystals?: { count: number; from: number; to?: number; span?: [number, number] };
 }
 
 export interface Plank { from: number; to: number; fuse: number }
@@ -119,13 +120,13 @@ export class Track {
       if (p.gull) this.gulls.push({ s: from * DS + p.gull.at, side: p.gull.side });
       if (p.lantern) this.lanterns.push(from * DS + 1);
       if (p.crystals) {
-        const { count, from: a, to: b = a } = p.crystals;
+        const { count, from: a, to: b = a, span: [start, end] = [0, 1] } = p.crystals;
         // They sit where two ridges cross, so they never sink into a pocket.
         const pitch = tuning.track.wafflePitch;
         const snap = (u: number): number => Math.round(u / pitch) * pitch;
         for (let i = 0; i < count; i++) {
           const t = (i + 0.5) / count;
-          sweets.push({ s: snap((from + (to - from) * t) * DS), e: snap(lerp(a, b, t)) });
+          sweets.push({ s: snap((from + (to - from) * lerp(start, end, t)) * DS), e: snap(lerp(a, b, t)) });
         }
       }
       if (p.name) this.marks[p.name] = { from: from * DS, to: to * DS };

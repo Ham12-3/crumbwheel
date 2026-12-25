@@ -164,7 +164,7 @@ export const chimneysTrack = (): Track =>
       { length: 5, width: 5 },
       { radius: 18, angle: 30, ease: 6, width: 5 },
       // Its first visit: a long, wide, straight road with nothing else to think about.
-      { length: 34, width: 5.2, lantern: true, gull: { at: 6, side: -1 }, name: 'gull', crystals: { count: 4, from: 0.5, to: 1 } },
+      { length: 34, width: 5.2, lantern: true, gull: { at: 6, side: -1 }, name: 'gull', crystals: { count: 4, from: 0, span: [0.62, 1] } },
       { length: 10, width: 4.6, name: 'afterGull' },
       { radius: 14, angle: 34, ease: 5, width: 4.4, crystals: { count: 3, from: 0.5 } },
       { length: 4, width: 4.4 },
@@ -176,7 +176,7 @@ export const chimneysTrack = (): Track =>
       // A hop with the gull about.
       { length: 16, width: 4.4, grade: 0.11, lantern: true, name: 'climb', crystals: { count: 3, from: -0.5, to: 0.5 } },
       { length: 7, width: 4.4 },
-      { length: 28, width: 4.6, gull: { at: 3, side: 1 }, name: 'secondGull', crystals: { count: 4, from: 0.5, to: -0.5 } },
+      { length: 28, width: 4.6, gull: { at: 3, side: 1 }, name: 'secondGull', crystals: { count: 4, from: 0.5, to: -0.5, span: [0.66, 1] } },
       { length: 9, width: 4.2, name: 'gapAhead' },
       { length: 1.8, gap: true, name: 'gap' },
       { length: 6, width: 4.4 },
@@ -193,7 +193,7 @@ export const chimneysTrack = (): Track =>
       { radius: 14, angle: -40, ease: 5, width: 4.4 },
       // Last: the gull in the wind, then a hop for home.
       { length: 8, lantern: true, name: 'lastAhead' },
-      { length: 34, width: 5, gull: { at: 4, side: -1 }, wind: { push: 1.6, period: 5 }, name: 'lastGull', crystals: { count: 5, from: 1 } },
+      { length: 34, width: 5, gull: { at: 4, side: -1 }, wind: { push: 1.6, period: 5 }, name: 'lastGull', crystals: { count: 5, from: 0.5, to: -0.5, span: [0.56, 1] } },
       { length: 11, width: 4.4, lantern: true },
       { length: 1.8, gap: true, name: 'lastGap' },
       { length: 8, width: 4.4, crystals: { count: 3, from: 0 } },
