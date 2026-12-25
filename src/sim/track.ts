@@ -15,6 +15,16 @@ export interface Piece {
   grade?: number;
   surface?: SurfaceName;
   gap?: boolean;
+  /** Splits the piece into wafer planks that snap `fuse` seconds after you first touch them. */
+  planks?: { count: number; fuse: number };
+  /** Spoons hanging over this piece. `at` is metres from its start, `phase` is 0 to 1. */
+  spoons?: { at: number; reach?: number; period?: number; phase?: number }[];
+  /** Gusts along this piece, in rad/s². Positive blows to the right. */
+  wind?: { push: number; period?: number; phase?: number };
+  /** The gull sets off when you get this far into the piece. */
+  gull?: { at: number; side: -1 | 1 };
+  /** Tea on the road. */
+  tea?: boolean;
   lantern?: boolean;
   /** Fastest speed this piece is meant to be ridden at. */
   speed?: number;
@@ -22,6 +32,10 @@ export interface Piece {
   /** Sugar crystals laid along this piece: how many, and how far right of centre the line starts and ends. */
   crystals?: { count: number; from: number; to?: number };
 }
+
+export interface Plank { from: number; to: number; fuse: number }
+export interface Spoon { s: number; reach: number; period: number; phase: number }
+export interface Wind { from: number; to: number; push: number; period: number; phase: number }
 
 export interface TrackSample {
   s: number;
@@ -35,6 +49,7 @@ export interface TrackSample {
   surface: SurfaceName;
   solid: boolean;
   speed: number;
+  tea: boolean;
 }
 
 export interface Located {
@@ -57,6 +72,10 @@ export class Track {
   readonly lanterns: number[] = [];
   readonly gaps: { from: number; to: number }[] = [];
   readonly crystals: Crystal[] = [];
+  readonly planks: Plank[] = [];
+  readonly spoons: Spoon[] = [];
+  readonly winds: Wind[] = [];
+  readonly gulls: { s: number; side: -1 | 1 }[] = [];
   readonly marks: Record<string, { from: number; to: number }> = {};
   readonly length: number;
   readonly finish: number;
@@ -69,6 +88,7 @@ export class Track {
     const surface: SurfaceName[] = [];
     const solid: boolean[] = [];
     const speed: number[] = [];
+    const tea: boolean[] = [];
     const sweets: Located[] = [];
     for (const p of pieces) {
       const from = curvature.length;
@@ -86,9 +106,17 @@ export class Track {
         surface.push(p.surface ?? defaults.surface);
         solid.push(!p.gap);
         speed.push(p.speed ?? tuning.speed.cruise);
+        tea.push(p.tea ?? false);
       }
       const to = curvature.length;
       if (p.gap) this.gaps.push({ from: from * DS, to: to * DS });
+      if (p.planks) {
+        const each = ((to - from) * DS) / p.planks.count;
+        for (let i = 0; i < p.planks.count; i++) this.planks.push({ from: from * DS + i * each, to: from * DS + (i + 1) * each, fuse: p.planks.fuse });
+      }
+      for (const q of p.spoons ?? []) this.spoons.push({ s: from * DS + q.at, reach: q.reach ?? 1.7, period: q.period ?? 3.4, phase: q.phase ?? 0 });
+      if (p.wind) this.winds.push({ from: from * DS, to: to * DS, push: p.wind.push, period: p.wind.period ?? 4.5, phase: p.wind.phase ?? 0 });
+      if (p.gull) this.gulls.push({ s: from * DS + p.gull.at, side: p.gull.side });
       if (p.lantern) this.lanterns.push(from * DS + 1);
       if (p.crystals) {
         const { count, from: a, to: b = a } = p.crystals;
@@ -112,7 +140,7 @@ export class Track {
       this.samples.push({
         s: i * DS, x, y, z, heading,
         curvature: curvature[i]!, grade: g[i]!, width: w[i]!,
-        surface: surface[i]!, solid: solid[i]!, speed: speed[i]!,
+        surface: surface[i]!, solid: solid[i]!, speed: speed[i]!, tea: tea[i]!,
       });
       const mid = heading + (curvature[i]! * DS) / 2;
       x += Math.cos(mid) * DS;
@@ -141,7 +169,7 @@ export class Track {
       curvature: lerp(a.curvature, b.curvature, t),
       grade: lerp(a.grade, b.grade, t),
       width: lerp(a.width, b.width, t),
-      surface: near.surface, solid: this.solidAt(s), speed: near.speed,
+      surface: near.surface, solid: this.solidAt(s), speed: near.speed, tea: near.tea,
     };
   }
 

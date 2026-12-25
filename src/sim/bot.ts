@@ -1,6 +1,7 @@
 /** A keyboard-only player with a 0.2 s delay. It uses exactly the inputs a person has. */
 import { clamp, makeRng, rad, wrapAngle } from './math.ts';
 import { maxLeanAt, tightestRadius } from './balance.ts';
+import { spoonAt } from './hazards.ts';
 import { stepRider } from './rider.ts';
 import type { Rider, RiderInput } from './rider.ts';
 import type { Run } from './run.ts';
@@ -35,6 +36,10 @@ export class Bot {
   /** What a novice has seen but not yet reacted to. */
   private seen: Rider[] = [];
   private lapse = 0;
+  /** Where it stands aside for the gull, or null. */
+  private aside: number | null = null;
+  private duckVisit = -1;
+  private missed = -1;
 
   /**
    * `delay` is the reaction time in seconds. A `greedy` bot also steers for sugar crystals.
@@ -82,7 +87,7 @@ export class Bot {
     for (let i = 0; i + 1 < this.queue.length; i += 2) {
       const a = this.queue[i]!;
       const input = { ...a, hop: a.hop || this.queue[i + 1]!.hop };
-      if (stepRider(ghost, input, run.track, run.mode, DT * 2)) break;
+      if (stepRider(ghost, input, run.track, run.mode, DT * 2, run.hazards, run.hazards.clock + i * DT)) break;
     }
     return ghost;
   }
@@ -99,7 +104,15 @@ export class Bot {
     const ahead = track.at(r.s + v * botGains.look);
     // Drift over to the next crystal within reach, then back to the middle.
     const sweet = this.greedy ? track.crystals.find((c, i) => c.s > r.s && c.s < r.s + 9 && !run.crystals.has(i)) : undefined;
-    this.aim += clamp((sweet?.e ?? 0) - this.aim, -1.6 * DT * THINK_EVERY, 1.6 * DT * THINK_EVERY);
+    // Once the gull has chosen its spot, step to whichever side has more room.
+    const gull = run.hazards.gull;
+    const away = tuning.hazard.gull;
+    // Beginners freeze two times in five.
+    if (this.novice && gull.phase === 'coming' && this.duckVisit !== gull.visits && this.missed !== gull.visits && gull.t < 0.05 && this.rng() < 0.4) this.missed = gull.visits;
+    const frozen = this.missed === gull.visits;
+    if (gull.phase !== 'coming' || frozen) this.aside = null;
+    else if (gull.locked) this.aside ??= gull.aim > 0 ? gull.aim - 0.9 : gull.aim + 0.9;
+    this.aim += clamp((this.aside ?? sweet?.e ?? 0) - this.aim, -(this.aside === null ? 1.6 : 4) * DT * THINK_EVERY, (this.aside === null ? 1.6 : 4) * DT * THINK_EVERY);
     const e = r.e + drift - this.aim;
     const heading = wrapAngle(r.psi - q.heading);
     const curve = ahead.curvature - (botGains.offset * e) / (v * v + 4) - (botGains.heading * heading) / v;
@@ -125,6 +138,13 @@ export class Bot {
       }
       if (p.width < 2) target = Math.min(target, 4.5 * this.pace);
     }
+    // A spoon that would be in the way: arrive a little later, or a little sooner.
+    const spoon = track.spoons.find((p) => p.s > r.s && p.s < r.s + 9);
+    if (spoon) {
+      const blocked = (speed: number): boolean => Math.abs(spoonAt(spoon, run.hazards.clock + this.delay * DT + (spoon.s - r.s) / speed).e - r.e) < tuning.hazard.spoon.width + 0.35;
+      const wafer = track.planks.some((p) => p.to > r.s && p.from < spoon.s);
+      if (blocked(Math.max(r.v, 2))) target = wafer || !blocked(target * 1.25) ? target * 1.25 : target * 0.62;
+    }
     const throttle = r.v > target + 0.5 ? -1 : r.v < target - 1.6 ? 1 : 0;
 
     let hop = false;
@@ -138,6 +158,11 @@ export class Bot {
         this.aimedGap = gap.from;
         this.hopNoise = (this.rng() - 0.5) * 0.6;
       }
+    }
+    // Or jump over the beak, if there is no gap to mind.
+    if (gull.phase === 'coming' && !frozen && this.duckVisit !== gull.visits && gull.t > away.strike - 0.42 - this.delay * DT + this.hopNoise * 0.3 && !(gap && gap.from < r.s + 8 && gap.to > r.s) && r.grounded) {
+      hop = true;
+      this.duckVisit = gull.visits;
     }
     if (gap && r.s < this.aimedGap - 4) this.aimedGap = -1;
     return { lean: this.lean, throttle, hop };

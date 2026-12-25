@@ -91,6 +91,121 @@ export const sillTrack = (): Track =>
     { width: 3.8, surface: 'waffle' },
   );
 
+/**
+ * Level 2, Washing lines. The road leaves the roofs and hangs over a courtyard.
+ * First the planks alone, then the spoons alone, then both, then both with bends and hops.
+ */
+export const linesTrack = (): Track =>
+  new Track(
+    'Washing lines',
+    [
+      { length: 20, width: 4.6, lantern: true, name: 'start', crystals: { count: 3, from: 0 } },
+      { radius: 19, angle: 26, ease: 6, width: 5, crystals: { count: 3, from: 0.5 } },
+      { length: 5, width: 5 },
+      { radius: 19, angle: -26, ease: 6, width: 5 },
+      // Planks. Wide and slow to snap: roll on and nothing happens, stop and they go.
+      { length: 9, lantern: true, name: 'planksAhead' },
+      { length: 12, width: 4, surface: 'wafer', planks: { count: 4, fuse: 2.2 }, name: 'planks', crystals: { count: 4, from: 0 } },
+      { length: 9 },
+      { radius: 14, angle: -32, ease: 5, crystals: { count: 3, from: -0.5 } },
+      { length: 4 },
+      { radius: 14, angle: 32, ease: 5 },
+      // Spoons. One slow one on a wide road, then two that take turns.
+      { length: 14, width: 4.8, lantern: true, name: 'spoonAhead' },
+      { length: 10, width: 4.8, spoons: [{ at: 5, period: 4.2 }], name: 'spoon', crystals: { count: 2, from: 0 } },
+      { length: 8, width: 4.4 },
+      { length: 14, width: 4.4, spoons: [{ at: 3, period: 3.8, phase: 0.1 }, { at: 11, period: 3.8, phase: 0.6 }], name: 'twoSpoons', crystals: { count: 4, from: -0.5, to: 0.5 } },
+      { length: 6 },
+      { radius: 13, angle: 36, ease: 5, width: 4.2, crystals: { count: 3, from: 0.5 } },
+      { length: 4 },
+      { radius: 13, angle: -36, ease: 5, width: 4.2 },
+      // A hop on to planks.
+      { length: 12, lantern: true, name: 'hopAhead' },
+      { length: 1.8, gap: true, name: 'hop' },
+      { length: 15, width: 4.2, surface: 'wafer', planks: { count: 5, fuse: 1.7 }, name: 'hopPlanks', crystals: { count: 4, from: 0 } },
+      { length: 8 },
+      { length: 16, grade: 0.1, name: 'climb', crystals: { count: 3, from: 0.5, to: -0.5 } },
+      { length: 5 },
+      // The long line: planks on a rope, with spoons between the sheets.
+      { length: 8, lantern: true, name: 'lineAhead' },
+      { length: 27, width: 4, surface: 'wafer', planks: { count: 9, fuse: 1.7 }, spoons: [{ at: 8, period: 3.8, phase: 0.3 }, { at: 20, period: 3.8, phase: 0.05 }], name: 'line', crystals: { count: 6, from: 0 } },
+      { length: 9, width: 4.2 },
+      { length: 15, grade: -0.12, width: 4.4, speed: 6.5, lantern: true, name: 'descent' },
+      { radius: 18, angle: -40, ease: 7, width: 4.8, speed: 6.5, crystals: { count: 5, from: -1 } },
+      { length: 5, width: 4.4 },
+      { radius: 14, angle: 40, ease: 5, width: 4.2 },
+      // Everything together.
+      { length: 12, lantern: true, width: 4.2, name: 'lastAhead', crystals: { count: 2, from: 0 } },
+      { length: 9, width: 4.2, surface: 'wafer', planks: { count: 3, fuse: 1.5 } },
+      { length: 1.8, gap: true, name: 'lastHop' },
+      { length: 9, width: 4.2, surface: 'wafer', planks: { count: 3, fuse: 1.6 }, crystals: { count: 3, from: 0 } },
+      { length: 9, width: 4.4 },
+      { length: 14, width: 4.6, spoons: [{ at: 4, period: 3.4 }, { at: 11, period: 3.4, phase: 0.45 }], name: 'lastSpoons', crystals: { count: 3, from: 0 } },
+      { length: 6, lantern: true },
+      { radius: 14, angle: 30, ease: 5, width: 4.2, crystals: { count: 2, from: 0.5 } },
+      { length: 3 },
+      { radius: 14, angle: -30, ease: 5, width: 4.2 },
+      { length: 12, name: 'homeStraight' },
+      { length: 16, width: 4.4, name: 'finish' },
+    ],
+    { width: 3.8, surface: 'waffle' },
+  );
+
+/**
+ * Level 3, Chimney row. The gull arrives, and wind you can see in the smoke.
+ * The gull alone on a wide road, then a wind alone, then each with something already learnt.
+ */
+export const chimneysTrack = (): Track =>
+  new Track(
+    'Chimney row',
+    [
+      { length: 22, width: 4.8, lantern: true, name: 'start', crystals: { count: 3, from: 0 } },
+      { radius: 18, angle: -30, ease: 6, width: 5, crystals: { count: 3, from: -0.5 } },
+      { length: 5, width: 5 },
+      { radius: 18, angle: 30, ease: 6, width: 5 },
+      // Its first visit: a long, wide, straight road with nothing else to think about.
+      { length: 34, width: 5.2, lantern: true, gull: { at: 6, side: -1 }, name: 'gull', crystals: { count: 4, from: 0.5, to: 1 } },
+      { length: 10, width: 4.6, name: 'afterGull' },
+      { radius: 14, angle: 34, ease: 5, width: 4.4, crystals: { count: 3, from: 0.5 } },
+      { length: 4, width: 4.4 },
+      { radius: 14, angle: -34, ease: 5, width: 4.4 },
+      // Wind, between two rows of smoking pots.
+      { length: 10, lantern: true, width: 4.4, name: 'windAhead' },
+      { length: 32, width: 4.6, wind: { push: 2.2, period: 4.6 }, name: 'wind', crystals: { count: 5, from: 0 } },
+      { length: 7, width: 4.4 },
+      // A hop with the gull about.
+      { length: 16, width: 4.4, grade: 0.11, lantern: true, name: 'climb', crystals: { count: 3, from: -0.5, to: 0.5 } },
+      { length: 7, width: 4.4 },
+      { length: 28, width: 4.6, gull: { at: 3, side: 1 }, name: 'secondGull', crystals: { count: 4, from: 0.5, to: -0.5 } },
+      { length: 9, width: 4.2, name: 'gapAhead' },
+      { length: 1.8, gap: true, name: 'gap' },
+      { length: 6, width: 4.4 },
+      { radius: 13, angle: -38, ease: 5, width: 4.4, lantern: true, crystals: { count: 4, from: -0.5 } },
+      { length: 4 },
+      { radius: 13, angle: 38, ease: 5, width: 4.4 },
+      // The row: planks between the pots, wind from the other side.
+      { length: 9, lantern: true, name: 'rowAhead' },
+      { length: 24, width: 4.4, surface: 'wafer', planks: { count: 8, fuse: 1.8 }, wind: { push: -2.2, period: 5, phase: 0.2 }, name: 'row', crystals: { count: 5, from: 0 } },
+      { length: 8 },
+      { length: 15, grade: -0.12, width: 4.4, speed: 6.5, lantern: true, name: 'descent' },
+      { radius: 18, angle: 40, ease: 7, width: 4.8, speed: 6.5, crystals: { count: 5, from: 1 } },
+      { length: 5, width: 4.4 },
+      { radius: 14, angle: -40, ease: 5, width: 4.4 },
+      // Last: the gull in the wind, then a hop for home.
+      { length: 8, lantern: true, name: 'lastAhead' },
+      { length: 34, width: 5, gull: { at: 4, side: -1 }, wind: { push: 1.6, period: 5 }, name: 'lastGull', crystals: { count: 5, from: 1 } },
+      { length: 11, width: 4.4, lantern: true },
+      { length: 1.8, gap: true, name: 'lastGap' },
+      { length: 8, width: 4.4, crystals: { count: 3, from: 0 } },
+      { radius: 17, angle: -26, ease: 6, width: 4.8, crystals: { count: 3, from: -0.5 } },
+      { length: 4, width: 4.8 },
+      { radius: 17, angle: 26, ease: 6, width: 4.8, lantern: true },
+      { length: 10, name: 'homeStraight' },
+      { length: 16, width: 4.4, name: 'finish' },
+    ],
+    { width: 3.8, surface: 'waffle' },
+  );
+
 /** M2: the beauty corner. A short waffle road leaving a roof ridge at sunrise. */
 export const cornerTrack = (): Track =>
   new Track(
@@ -125,5 +240,7 @@ export const surfaceTrack = (): Track =>
     { width: 5, surface: 'waffle' },
   );
 
-export const TRACKS = { sill: sillTrack, corner: cornerTrack, m1: testTrack, surfaces: surfaceTrack };
+/** The levels in the order they are played. */
+export const LEVELS = ['sill', 'lines', 'chimneys'] as const;
+export const TRACKS = { sill: sillTrack, lines: linesTrack, chimneys: chimneysTrack, corner: cornerTrack, m1: testTrack, surfaces: surfaceTrack };
 export type TrackId = keyof typeof TRACKS;

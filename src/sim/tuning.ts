@@ -93,6 +93,48 @@ export const tuning = {
     /** Seconds the mouse takes to calm down again. */
     calmDown: 0.5,
   },
+  /** Things that act on the ride from level 2 on. The riding numbers above stay as approved in M1. */
+  hazard: {
+    spoon: {
+      /** How far along and across the road a bowl reaches, in metres. */
+      length: 0.4,
+      width: 0.5,
+      /** Push in rad/s² for each m/s the bowl moves sideways, and the most it can be. */
+      push: 3.2,
+      most: 9,
+    },
+    gull: {
+      /** Seconds from its shadow to its beak. The call comes `call` seconds in. */
+      strike: 2.6,
+      call: 0.7,
+      /** It stops following the mouse this long before it strikes, so there is time to dodge. */
+      lock: 0.95,
+      leave: 1.8,
+      /** Dodge by moving this far aside, or by being this high. */
+      reach: 0.5,
+      clear: 0.4,
+      biteDeg: 26,
+      /** The most bites a biscuit can have. */
+      most: 3,
+      /** Speed kept, and shove in rad/s, when it bites. */
+      keep: 0.82,
+      shove: 0.5,
+    },
+    bite: {
+      /** Each thump makes the lean this much worse, and costs this share of speed. */
+      wobble: 0.13,
+      slow: 0.02,
+    },
+    tea: {
+      /** Seconds in tea until the biscuit is soaked. */
+      soak: 1.6,
+      drag: 0.22,
+      grip: 0.35,
+      sag: 0.05,
+    },
+    /** Smoke and sound show a gust this many seconds before it pushes. */
+    windWarning: 0.8,
+  },
   crystal: {
     /** How close the middle of the biscuit has to pass, and how low. */
     reach: 0.42,

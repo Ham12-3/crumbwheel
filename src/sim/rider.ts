@@ -1,6 +1,8 @@
 /** The biscuit and the mouse: two linked bodies moving over a track. No three.js here. */
 import { clamp, rad } from './math.ts';
 import { muscleTorque, stepLean, yawRateFor } from './balance.ts';
+import { biteSag, biteThump } from './hazards.ts';
+import type { Bite, Hazards } from './hazards.ts';
 import { pocketSink } from './track.ts';
 import type { Track } from './track.ts';
 import { tuning } from './tuning.ts';
@@ -16,7 +18,7 @@ export interface RiderInput {
 }
 export const NO_INPUT: RiderInput = { lean: 0, throttle: 0, hop: false };
 
-export type FallCause = 'balance' | 'edge' | 'gap' | 'lip';
+export type FallCause = 'balance' | 'edge' | 'gap' | 'lip' | 'plank';
 
 export interface Rider {
   x: number;
@@ -47,6 +49,13 @@ export interface Rider {
   /** Downward speed at the last landing, for squash and sound. */
   impact: number;
   landings: number;
+  /** Flat spots the gull has left. Never changed in place, so copies of a rider can share it. */
+  bites: readonly Bite[];
+  /** 0 crisp, 1 soaked in tea. */
+  soggy: number;
+  /** Counts every slap of a flat spot on the road, and how hard the last one was. */
+  thumps: number;
+  thump: number;
 }
 
 export function spawnRider(track: Track, s: number, speed: number): Rider {
@@ -57,6 +66,7 @@ export function spawnRider(track: Track, s: number, speed: number): Rider {
     phi: 0, w: 0, tilt: 0, tiltRate: 0, groundTilt: 0, wheelAngle: 0,
     grounded: true, sinceGround: 0, hopped: false, hopBuffer: 0,
     s, e: 0, sink: 0, impact: 0, landings: 0,
+    bites: [], soggy: 0, thumps: 0, thump: 0,
   };
 }
 
@@ -67,19 +77,25 @@ function driveAccel(v: number, throttle: number): number {
   return clamp(t.response * (target - v), -t.coast, t.accel);
 }
 
-/** Moves the rider one step. Returns why they fell, or null if still riding. */
+/** Moves the rider one step. Returns why they fell, or null if still riding. `at` is the level's clock, for looking ahead. */
 export function stepRider(
   r: Rider,
   input: RiderInput,
   track: Track,
   mode: AssistMode,
   dt: number,
+  world?: Hazards,
+  time = world?.clock ?? 0,
 ): FallCause | null {
   const b = tuning.balance;
   const g = b.gravity;
   const assist = tuning.assist[mode];
   const here = track.at(r.s);
   const surface = tuning.surfaces[here.surface];
+  const h = tuning.hazard;
+  const breaks = track.planks.length > 0 && world !== undefined;
+  // Wind and spoons push the mouse itself, on the ground or in the air.
+  if (world) r.w += world.push(r, time) * dt;
 
   r.hopBuffer = input.hop ? tuning.hop.buffer : Math.max(0, r.hopBuffer - dt);
   r.sinceGround = r.grounded ? 0 : r.sinceGround + dt;
@@ -92,10 +108,11 @@ export function stepRider(
   }
 
   if (r.grounded) {
-    const maxPush = surface.grip * g;
+    if (here.tea) r.soggy = Math.min(1, r.soggy + dt / h.tea.soak);
+    const maxPush = surface.grip * (1 + h.tea.grip * r.soggy) * g;
     let along = driveAccel(r.v, input.throttle);
     along = clamp(along, -maxPush, maxPush);
-    along -= g * here.grade * tuning.speed.slope + surface.drag * r.v;
+    along -= g * here.grade * tuning.speed.slope + (surface.drag + h.tea.drag * r.soggy) * r.v;
     r.v = Math.max(0, r.v + along * dt);
 
     const yaw = yawRateFor(r.phi, r.v);
@@ -116,14 +133,16 @@ export function stepRider(
   const n = Math.sin(r.psi);
   r.x += (r.v * c - r.slip * n) * dt;
   r.z += (r.v * n + r.slip * c) * dt;
-  const wasSolid = here.solid && Math.abs(r.e) <= here.width / 2;
+  const wasSolid = here.solid && !(breaks && world.broken(r.s, time)) && Math.abs(r.e) <= here.width / 2;
   const at = track.locate(r.x, r.z, r.s);
   r.s = at.s;
   r.e = at.e;
+  const turned = r.wheelAngle;
   r.wheelAngle += (r.v / tuning.wheel.radius) * dt;
 
   const q = track.at(r.s);
-  const supported = q.solid && Math.abs(r.e) <= q.width / 2 + 0.03;
+  const snapped = breaks && world.broken(r.s, time);
+  const supported = q.solid && !snapped && Math.abs(r.e) <= q.width / 2 + 0.03;
   const floor = q.y;
 
   if (r.grounded) {
@@ -154,9 +173,19 @@ export function stepRider(
   }
 
   stepBiscuit(r, r.grounded ? tuning.surfaces[q.surface].pocketDepth : 0, dt);
+  if (r.grounded) {
+    r.sink += biteSag(r.bites, r.wheelAngle) + h.tea.sag * r.soggy;
+    const slap = biteThump(r.bites, turned, r.wheelAngle, r.v);
+    if (slap > 0) {
+      r.thumps++;
+      r.thump = slap;
+      r.w += h.bite.wobble * slap * Math.sin(r.phi);
+      r.v *= 1 - h.bite.slow;
+    }
+  }
 
   if (Math.abs(r.phi) > rad(b.fallLeanDeg)) return 'balance';
-  if (!r.grounded && r.y < floor - tuning.track.dropToFall) return q.solid ? 'edge' : 'gap';
+  if (!r.grounded && r.y < floor - tuning.track.dropToFall) return snapped ? 'plank' : q.solid ? 'edge' : 'gap';
   return null;
 }
 
@@ -173,13 +202,13 @@ function stepBiscuit(r: Rider, pocketDepth: number, dt: number): void {
   r.tilt += r.tiltRate * dt;
 }
 
-function fallWithin(r: Rider, lean: number, throttle: number, track: Track, mode: AssistMode, seconds: number): { t: number; cause: FallCause } | null {
+function fallWithin(r: Rider, lean: number, throttle: number, track: Track, mode: AssistMode, seconds: number, world?: Hazards): { t: number; cause: FallCause } | null {
   const ghost: Rider = { ...r };
   const held: RiderInput = { lean, throttle, hop: false };
   const dt = 1 / 60;
   const steps = Math.ceil(seconds / dt);
   for (let i = 1; i <= steps; i++) {
-    const cause = stepRider(ghost, held, track, mode, dt);
+    const cause = stepRider(ghost, held, track, mode, dt, world, (world?.clock ?? 0) + i * dt);
     if (cause) return { t: i * dt, cause };
   }
   return null;
@@ -190,17 +219,17 @@ function fallWithin(r: Rider, lean: number, throttle: number, track: Track, mode
  * It looks at what happens if the player changes nothing, and also at how close they are
  * to toppling or leaving the track if they let go or press the other way.
  */
-export function timeToFall(r: Rider, input: RiderInput, track: Track, mode: AssistMode): number {
+export function timeToFall(r: Rider, input: RiderInput, track: Track, mode: AssistMode, world?: Hazards): number {
   const f = tuning.fall;
-  let soonest = fallWithin(r, input.lean, input.throttle, track, mode, f.warningHorizon)?.t ?? Infinity;
+  let soonest = fallWithin(r, input.lean, input.throttle, track, mode, f.warningHorizon, world)?.t ?? Infinity;
   const side = Math.sign(r.phi) || 1;
   for (const lean of [0, side]) {
     if (lean === input.lean) continue;
-    const slip = fallWithin(r, lean, input.throttle, track, mode, f.warningHorizon);
+    const slip = fallWithin(r, lean, input.throttle, track, mode, f.warningHorizon, world);
     if (slip && (slip.cause === 'balance' || slip.t <= f.edgeHorizon)) soonest = Math.min(soonest, slip.t);
   }
   if (r.grounded && input.throttle > -1) {
-    const slip = fallWithin(r, 0, -1, track, mode, f.brakeHorizon);
+    const slip = fallWithin(r, 0, -1, track, mode, f.brakeHorizon, world);
     if (slip?.cause === 'balance') soonest = Math.min(soonest, slip.t);
   }
   return soonest;
