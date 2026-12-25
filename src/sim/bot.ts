@@ -2,6 +2,7 @@
 import { clamp, makeRng, rad, wrapAngle } from './math.ts';
 import { maxLeanAt, tightestRadius } from './balance.ts';
 import { pourAt, spoonAt } from './hazards.ts';
+import { handPace, throttleFor } from './pace.ts';
 import { stepRider } from './rider.ts';
 import type { Rider, RiderInput } from './rider.ts';
 import type { Run } from './run.ts';
@@ -152,7 +153,9 @@ export class Bot {
       const blocked = (speed: number): boolean => [-0.15, 0, 0.15].some((late) => pourAt(pour, run.hazards.clock + this.delay * DT + late + (pour.s - r.s) / speed).flow > 0);
       if (blocked(Math.max(r.v, 2))) target = blocked(target * 1.3) ? target * 0.55 : target * 1.3;
     }
-    const throttle = r.v > target + 0.5 ? -1 : r.v < target - 1.6 ? 1 : 0;
+    // A clock hand: be on it only while it lies still.
+    const plan = handPace(track, run.hazards.clock + this.delay * DT, r, target);
+    const throttle = throttleFor(r.v, plan.target, plan.rush);
 
     let hop = false;
     const gap = track.gaps.find((g) => g.to > r.s);

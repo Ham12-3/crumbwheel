@@ -42,6 +42,10 @@ export interface Place {
   };
   /** Level 4: tables end to end on a flat roof. Where they start, how many, the middle, and the height of the cloth. */
   table?: { from: number; count: number; z: number; top: number };
+  /** Level 5: the middle of the clock tower. */
+  tower?: { x: number; z: number };
+  /** The sun climbs as you ride: degrees left of straight ahead and degrees up, at the start and at the finish. */
+  sunrise?: { from: [number, number]; to: [number, number] };
   lost: Lost[];
   feather: [number, number, number];
 }
@@ -190,6 +194,30 @@ export const tea: Place = {
     { name: 'ticket', s: 262, e: 1.6, y: 0.035, turn: [0.05, 0.45, 0.03], scale: 0.95 },
     { name: 'button', s: 352, e: 1.8, y: 0.03, turn: [0, 0.2, 0], scale: 0.55 },
     { name: 'leaf', s: 462, e: -1.6, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
+  ],
+  feather: [16, -2.7, 1.85],
+};
+
+export const tower: Place = {
+  houses: [{ from: -60, to: 37, ridge: -2.5, cover: 'slate' }],
+  parapets: [],
+  stacks: [
+    [16, -31, -25, 0.01, 'B'], [62, -33, 52, 0, 'A'], [132, -31, 14, 0, 'C'], [140, -32, -52, 0.02, 'B'], [56, -33, -98, 0, 'A'], [-14, -32, -56, 0.01, 'C'],
+  ],
+  smoking: [1, 2, 4, 5],
+  skylights: [{ x: 14, side: 1, down: 24 }], dormers: [],
+  aerials: [[24, -10.5, 11, 0.62]],
+  terraceFrom: 190, bakery: false, bunting: true,
+  xmas: { waving: [[0, 10, Math.PI + 0.2]], climbing: [], stuck: [[2, 0]], trees: [[0, 0, 0.8], [1, 3, 0.8], [3, 1, 0.8]] },
+  tower: { x: 66.85, z: -23.51 },
+  sunrise: { from: [74, 6], to: [7, 15] },
+  lost: [
+    { name: 'button', s: 14, e: 1.8, y: 0.03, turn: [0, 0.4, 0.04], scale: 0.62 },
+    { name: 'ticket', s: 82, e: 1.8, y: 0.035, turn: [0.05, 0.45, 0.03], scale: 0.95 },
+    { name: 'match', s: 174, e: 1.7, y: 0.02, turn: [0, 0.5, 0], scale: 1 },
+    { name: 'thimble', s: 246, e: 1.8, turn: [0, 0, 0], scale: 0.85 },
+    { name: 'leaf', s: 352, e: 1.8, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
+    { name: 'button', s: 452, e: 1.8, y: 0.03, turn: [0, 0.2, 0], scale: 0.55 },
   ],
   feather: [16, -2.7, 1.85],
 };

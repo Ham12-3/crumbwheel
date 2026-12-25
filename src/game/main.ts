@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Bot } from '../sim/bot.ts';
 import { rad } from '../sim/math.ts';
 import { NO_INPUT, spawnRider } from '../sim/rider.ts';
+import { phoneThrottle } from '../sim/pace.ts';
 import type { Rider, RiderInput } from '../sim/rider.ts';
 import { Run } from '../sim/run.ts';
 import { LEVELS, TRACKS } from '../sim/tracks.ts';
@@ -10,7 +11,7 @@ import { DT, tuning } from '../sim/tuning.ts';
 import type { AssistMode } from '../sim/tuning.ts';
 import { RideCamera, fadeBlockers } from './camera.ts';
 import { DebugPanel } from './debug.ts';
-import { Hud } from './hud.ts';
+import { Hud, TOUCH } from './hud.ts';
 import type { Result } from './hud.ts';
 import { Input } from './input.ts';
 import { Sound } from '../audio/sound.ts';
@@ -21,6 +22,7 @@ import { buildRooftops } from './art/rooftops.ts';
 import { makePerils } from './art/perils.ts';
 import { makeGhost } from './art/ghost.ts';
 import { makeTea, teaware } from './art/tea.ts';
+import { makeTower } from './art/tower.ts';
 import { makeSugar } from './art/sugar.ts';
 import { loadAssets } from './art/assets.ts';
 import { makeFog, makeLight } from './art/light.ts';
@@ -56,10 +58,11 @@ const festive = (LEVELS as readonly string[]).includes(trackId) && !query.has('p
 const quality = pickQuality(query.get('quality'));
 /** Whether anything here moves or breaks. */
 const danger = trackId in places && track.planks.length + track.spoons.length + track.gulls.length + track.winds.length + track.puddles.length > 0;
-const assets = await loadAssets(renderer, festive, danger, track.saucers.length > 0);
+const assets = await loadAssets(renderer, { festive, perils: danger, tea: track.saucers.length > 0, tower: track.hands.length > 0 });
 const looks = makeMaterials(assets.textures, festive, danger);
 looks.named.teaware = teaware(assets.textures);
-const light = makeLight(assets.textures, quality);
+const place = (places as Partial<Record<TrackId, places.Place>>)[trackId];
+const light = makeLight(assets.textures, quality, place?.sunrise);
 const scene = new THREE.Scene();
 scene.add(light.dome, light.sun, light.sun.target);
 light.bake(renderer, scene);
@@ -68,16 +71,17 @@ light.bake(renderer, scene);
 /** ?upto=light|materials|detail shows the picture as it was after each step of building it. */
 const upto = query.get('upto') ?? 'effects';
 const stages = { detail: upto === 'detail' || upto === 'effects', effects: upto === 'effects', festive, ...(track.winds.length ? { wind: T.uniform(0) } : {}) };
-const place = (places as Partial<Record<TrackId, places.Place>>)[trackId];
 const world = place ? buildRooftops(track, place, assets, looks, stages) : buildWorld(track);
 const perils = danger && looks.bend && looks.shade ? makePerils(track, assets, looks, looks.bend, stages.wind ?? { value: 0 }, looks.shade) : null;
 const mouseArt = makeMouseArt(assets, looks, quality);
 const rig = new MouseRig(mouseArt);
-const tumbles = new Tumbles(track, mouseArt);
+const tumbles = new Tumbles(track, mouseArt, place?.tower);
 const sugar = makeSugar(track, assets, looks);
 const ghost = makeGhost(track);
 scene.add(world.group, sugar.group, ghost.group, rig.root, tumbles.group);
 if (perils) scene.add(perils.group);
+const clockwork = place?.tower ? makeTower(track, assets, looks.named.teaware) : null;
+if (clockwork) scene.add(clockwork.group);
 const service = place?.table ? makeTea(track, place, assets, looks.named.teaware) : null;
 if (service) scene.add(service.group);
 if (upto === 'light') {
@@ -94,6 +98,7 @@ const blockers = world.lanterns;
 
 const view = new RideCamera();
 const input = new Input(canvas);
+input.onGlass = TOUCH;
 let bot = query.has('bot') ? new Bot(Number(query.get('bot')) || 1) : null;
 
 const post = makePost(renderer, scene, view.camera, stages.effects ? quality : { ...quality, focus: false });
@@ -103,6 +108,8 @@ const draw = (): void => {
   post.render();
 };
 
+/** How far up the sun is, 0 to 1, on the level where it climbs. */
+let risen = 0;
 let before: Rider = { ...run.rider };
 let spawns = run.spawns;
 let landings = 0;
@@ -121,7 +128,7 @@ addEventListener('resize', resize);
 /** Best rides are kept for real levels ridden by a person. */
 const road = roadMark(track);
 const ranked = (LEVELS as readonly string[]).includes(trackId);
-const onTouch = matchMedia('(pointer: coarse)').matches;
+const onTouch = TOUCH;
 const writer = new GhostWriter();
 let best: Best | null = null;
 /** The ghost raced this time. A new best takes its place on the next ride, not halfway through this one. */
@@ -175,7 +182,7 @@ function tick(keys: RiderInput): void {
     landings = r.landings;
     rig.land(r.impact);
   }
-  if (run.falls.length > fallsSeen && tumbles.start(r, rig.snapshot())) rig.root.visible = false;
+  if (run.falls.length > fallsSeen && tumbles.start(r, rig.snapshot(), run.hazards.clock)) rig.root.visible = false;
   fallsSeen = run.falls.length;
 }
 
@@ -196,11 +203,18 @@ function present(alpha: number, dt: number): void {
   world.update?.(dt, pose.x, pose.y, pose.z, run.lantern);
   perils?.update(run, dt);
   service?.update(run, dt);
+  clockwork?.update(run);
   if (run.time < 0.1) rival = best;
   ghost.update(ghosts && run.phase !== 'finished' ? rival?.ghost ?? null : null, run.time, run.rider.s);
   sugar.update(run, dt);
   const target = new THREE.Vector3(pose.x, pose.y + 1.2, pose.z);
   fadeBlockers(view.camera.position, target, blockers);
+  if (place?.sunrise) {
+    // It never goes back down, except when you start again, and it moves too slowly to see it happen.
+    const t = Math.min(1, run.rider.s / track.finish);
+    risen = dt === 0 || run.time < 0.1 ? t : Math.max(risen, Math.min(t, risen + dt * 0.03));
+    light.rise(risen);
+  }
   light.follow(pose.x, pose.y, pose.z);
 }
 
@@ -333,7 +347,8 @@ function frame(now: number): void {
   } else if (retry) run.respawn();
   if (!still) debt += dt;
   while (debt >= DT) {
-    tick(bot ? bot.next(run) : keys);
+    const minding = !bot && keys.throttle === 0 && (input.onGlass || input.tilt.lean !== null);
+    tick(bot ? bot.next(run) : minding ? { ...keys, throttle: phoneThrottle(track, run.hazards.clock, run.rider) } : keys);
     if (keys.hop) {
       keys.hop = false;
       input.hopUsed();
@@ -351,7 +366,7 @@ function frame(now: number): void {
   panel.update();
 }
 
-const stageKit = { perils, service, view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
+const stageKit = { perils, service, clockwork, light, view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
 export type StageKit = typeof stageKit;
 
 /**
@@ -362,7 +377,7 @@ async function warmUp(): Promise<void> {
   const { device } = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
   // One fall as well, or the first real one would stutter.
   await rapierReady;
-  if (tumbles.start(run.rider, rig.snapshot())) tumbles.update(1 / 60);
+  if (tumbles.start(run.rider, rig.snapshot(), run.hazards.clock)) tumbles.update(1 / 60);
   const was = new Map<THREE.Object3D, [boolean, boolean]>();
   scene.traverse((o) => {
     if (o === light.sun || o === light.sun.target) return;

@@ -15,6 +15,7 @@ const TIMES: Record<string, { keys: number[]; touch: number[] }> = {
   lines: { keys: [76, 93, 112], touch: [94, 100, 116] },
   chimneys: { keys: [80, 98, 116], touch: [98, 104, 120] },
   tea: { keys: [83, 103, 122], touch: [104, 110, 126] },
+  tower: { keys: [84, 105, 126], touch: [105, 112, 130] },
 };
 
 export function medalFor(level: string, seconds: number, touch: boolean): Medal | null {

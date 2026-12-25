@@ -4,12 +4,14 @@
  */
 import type RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three/webgpu';
+import { handAt } from '../sim/hazards.ts';
 import type { Rider } from '../sim/rider.ts';
 import { DS } from '../sim/track.ts';
 import type { Track } from '../sim/track.ts';
 import { tuning } from '../sim/tuning.ts';
 import { MouseBody } from './art/body.ts';
 import type { MouseArt } from './art/body.ts';
+import { towerPlan } from './art/tower.ts';
 import type { Snapshot } from './mouse.ts';
 
 type Rapier = typeof RAPIER;
@@ -34,7 +36,10 @@ export class Tumbles {
   private readonly track: Track;
   private readonly art: MouseArt;
 
-  constructor(track: Track, art: MouseArt) {
+  private readonly tower: { x: number; z: number } | undefined;
+  /** `tower` is the middle of the clock tower, on the level that has one: falling mice bounce off its walls. */
+  constructor(track: Track, art: MouseArt, tower?: { x: number; z: number }) {
+    this.tower = tower;
     this.track = track;
     this.art = art;
   }
@@ -57,7 +62,7 @@ export class Tumbles {
     while (this.live.length) this.drop(this.live[0]!);
   }
 
-  start(r: Rider, snap: Snapshot): boolean {
+  start(r: Rider, snap: Snapshot, clock = 0): boolean {
     const R = this.rapier;
     if (!R) return false;
     if (this.live.length > 2) this.drop(this.live[0]!);
@@ -73,6 +78,18 @@ export class Tumbles {
       const q = this.track.at(s + 2.5 * DS);
       const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -q.heading, Math.atan(q.grade), 'YZX'));
       world.createCollider(R.ColliderDesc.cuboid(0.29, 0.17, q.width / 2).setTranslation(q.x, q.y - 0.17, q.z).setRotation(turn).setFriction(0.8));
+    }
+
+    // A clock hand is as solid as the road, at whatever angle it had when the mouse let go.
+    for (const h of this.track.hands) {
+      if (Math.abs(h.s - r.s) > 24) continue;
+      const q = this.track.at(h.s);
+      const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -q.heading, -handAt(h, clock).angle, 'YXZ'));
+      world.createCollider(R.ColliderDesc.cuboid(h.r - 0.06, 0.35, 1.3).setTranslation(q.x, q.y - 0.35, q.z).setRotation(turn).setFriction(0.6));
+    }
+    if (this.tower) {
+      const hull = R.ColliderDesc.convexHull(Float32Array.from(towerPlan(this.tower).flatMap(([x, z]) => [x, -60, z, x, 30, z])));
+      if (hull) world.createCollider(hull.setFriction(0.5));
     }
 
     const facing = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -r.psi, 0));

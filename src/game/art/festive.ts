@@ -7,6 +7,7 @@ import { relief } from './materials.ts';
 import type { Place } from './places.ts';
 import { NO_AO_LAYER } from './post.ts';
 import type { Scatter } from './scatter.ts';
+import { trimTower } from './tower.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 
@@ -126,6 +127,7 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
   const runs: [number, number][] = [];
   const bare: [number, number][] = [
     ...track.gaps.map((g): [number, number] => [g.from - 1.4, g.to + 1.4]),
+    ...track.hands.map((h): [number, number] => [h.s - h.r - 1, h.s + h.r + 1]),
     ...track.planks.map((p): [number, number] => [p.from - 0.6, p.to + 0.6]),
     ...track.spoons.map((p): [number, number] => [p.s - 1.2, p.s + 1.2]),
     ...track.gulls.map((g): [number, number] => [g.s + 7, g.s + 19]),
@@ -259,6 +261,8 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
       along += size * 1.25;
     }
   }
+
+  if (place.tower) trimTower(place.tower, track, at, { garlands, wreaths, trees, strands });
 
   // --- The bakery window dressed along its sill and its first crossbar.
   if (place.bakery) for (let k = 0; k < 4; k++) {

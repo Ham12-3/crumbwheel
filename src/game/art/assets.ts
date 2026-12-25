@@ -29,12 +29,12 @@ function pieces(root: THREE.Object3D): Record<string, Prop> {
   return out;
 }
 
-export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false, perils = false, tea = false): Promise<Assets> {
+export async function loadAssets(renderer: THREE.WebGPURenderer, { festive = false, perils = false, tea = false, tower = false } = {}): Promise<Assets> {
   const base = import.meta.env.BASE_URL;
-  const ktx = new KTX2Loader().setTranscoderPath(`${base}basis/`).detectSupport(renderer);
+  const ktx = new KTX2Loader().detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [maps, props, sill, mouse, xmas, danger, service] = await Promise.all([
-    Promise.all([...TEXTURES, ...(tea ? ['spray_m' as const] : [])].map(async (name) => {
+  const [maps, props, sill, mouse, xmas, danger, service, clock] = await Promise.all([
+    Promise.all([...TEXTURES, ...(tea || tower ? ['spray_m' as const] : [])].map(async (name) => {
       const t = await ktx.loadAsync(`${base}textures/${name}.ktx2`);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = THREE.NoColorSpace;
@@ -47,10 +47,11 @@ export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false
     festive ? gltf.loadAsync(`${base}models/festive.glb`) : null,
     perils ? gltf.loadAsync(`${base}models/perils.glb`) : null,
     tea ? gltf.loadAsync(`${base}models/tea.glb`) : null,
+    tower ? gltf.loadAsync(`${base}models/tower.glb`) : null,
   ]);
   ktx.dispose();
   const parts = pieces(mouse.scene);
-  const kit = { ...pieces(props.scene), ...pieces(sill.scene), ...(xmas ? pieces(xmas.scene) : {}), ...(danger ? pieces(danger.scene) : {}), ...(service ? pieces(service.scene) : {}) };
+  const kit = { ...pieces(props.scene), ...pieces(sill.scene), ...(xmas ? pieces(xmas.scene) : {}), ...(danger ? pieces(danger.scene) : {}), ...(service ? pieces(service.scene) : {}), ...(clock ? pieces(clock.scene) : {}) };
   // Give every piece the same attributes, so one material can serve several.
   for (const list of [...Object.values(kit), ...Object.values(parts)]) for (const { geometry: g } of list) complete(g);
   let bones: string[] = [];

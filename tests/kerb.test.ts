@@ -17,7 +17,7 @@ describe.each(LEVELS)('the rolled-up edge at the start of %s', (id) => {
     const { from, to } = track.kerbs[0]!;
     expect(from).toBe(0);
     expect(to).toBeGreaterThan(50);
-    for (const s of [track.gaps[0]?.from, track.planks[0]?.from, track.spoons[0]?.s, track.gulls[0]?.s, track.winds[0]?.from, first && first.s - first.r, track.puddles[0]?.s]) if (s !== undefined) expect(to).toBeLessThanOrEqual(s + 1e-6);
+    for (const s of [track.gaps[0]?.from, track.planks[0]?.from, track.spoons[0]?.s, track.gulls[0]?.s, track.winds[0]?.from, track.hands[0] && track.hands[0].s - track.hands[0].r, first && first.s - first.r, track.puddles[0]?.s]) if (s !== undefined) expect(to).toBeLessThanOrEqual(s + 1e-6);
   });
   it.each([-1, 0, 1])('nobody falls there with the steering held at %d', (lean) => {
     const run = new Run(track);

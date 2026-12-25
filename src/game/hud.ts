@@ -33,7 +33,7 @@ export interface HudHooks {
 }
 
 /** A phone or tablet: something mostly used with fingers. */
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+export const TOUCH = matchMedia('(pointer: coarse)').matches;
 const STEER = 'crumbwheel.steer';
 /** Set once someone has leaned and hopped, so nobody is told twice. */
 const KNOWS = 'crumbwheel.knows';
@@ -59,6 +59,7 @@ export class Hud {
   private readonly hint = make('div', { id: 'hint', hidden: true });
   private leaned = 0;
   private hopped = false;
+  private braked = false;
   private knows = false;
   private mute!: HTMLInputElement;
   private tilting: HTMLInputElement | null = null;
@@ -227,7 +228,13 @@ export class Hud {
   private teach(keys: RiderInput | null): void {
     const { run, input } = this.hooks;
     const r = run.rider;
-    if (this.knows) return;
+    const [first] = run.track.hands;
+    const brake = !!first && !this.braked && !TOUCH && !input.onGlass && input.tilt.lean === null;
+    if (keys && keys.throttle < -0.2) this.braked = true;
+    if (this.knows && !brake) {
+      if (first) this.hint.hidden = true;
+      return;
+    }
     if (!keys || this.paused || this.waiting || run.phase !== 'riding') {
       this.hint.hidden = true;
       return;
@@ -236,11 +243,14 @@ export class Hud {
     if (r.hopped) this.hopped = true;
     const tilting = input.tilt.lean !== null;
     let say = '';
-    if (this.leaned < 20) say = run.time < 0.4 ? '' : input.padSeen ? '' : tilting ? 'Tilt to lean' : TOUCH ? 'Slide your thumb to lean' : 'Lean with ← →';
+    // Nothing before the first clock hand asks you to slow down, so say how.
+    if (brake && first.s > r.s && first.s < r.s + 22) say = `${input.padSeen ? 'Left trigger' : '↓'} slows you down: wait for the clock hand to lie flat`;
+    else if (this.knows) say = '';
+    else if (this.leaned < 20) say = run.time < 0.4 ? '' : input.padSeen ? '' : tilting ? 'Tilt to lean' : TOUCH ? 'Slide your thumb to lean' : 'Lean with ← →';
     else if (!this.hopped && run.track.gaps.some((g) => g.from > r.s && g.from < r.s + 16)) say = TOUCH ? 'Tap to hop' : input.padSeen ? 'A to hop' : 'Space to hop';
     if (say) this.hint.textContent = say;
     this.hint.hidden = !say;
-    if (this.leaned >= 20 && this.hopped) {
+    if (!this.knows && this.leaned >= 20 && this.hopped) {
       this.knows = true;
       this.hint.hidden = true;
       try {

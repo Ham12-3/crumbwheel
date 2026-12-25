@@ -1,6 +1,6 @@
 /** Turns a ride into sound. Works the same live and when a ride is rendered to a file for checking. */
 import { FOOT_SWEEP, STANCE } from '../sim/gait.ts';
-import { pourAt, spoonAt, windNear } from '../sim/hazards.ts';
+import { handAt, pourAt, spoonAt, windNear } from '../sim/hazards.ts';
 import { clamp, lerp, makeRng, smoothstep } from '../sim/math.ts';
 import type { Run } from '../sim/run.ts';
 import { tuning } from '../sim/tuning.ts';
@@ -254,6 +254,8 @@ export class Player {
     if (run.phase === 'finished' && !s.finished) {
       s.finished = true;
       this.nextBar = now + 5;
+      // At the top of the clock tower the bells ring down the scale, twice.
+      if (run.track.hands.length) for (let i = 0; i < 12; i++) this.play('peal', now + 1.5 + i * 0.42 + (i > 5 ? 0.35 : 0), 0.17, { rate: 2 ** ([14, 12, 9, 7, 5, 2][i % 6]! / 12) * (587.33 / 524), pan: 0.5 - (i % 6) * 0.2, echo: 0.2, out: this.buses.world });
       for (const n of ending()) this.note(n, now + 0.1, this.buses.music);
     }
   }
@@ -305,17 +307,30 @@ export class Player {
       this.cracked[i] = stage;
     });
     // --- Spoons: air as they cross the road, a small ring each time they turn.
+    const pendulums = track.hands.length > 0;
     for (const sp of track.spoons) {
       const near = clamp(1 - (sp.s - r.s) / 18, 0, 1) * smoothstep(-5, 0, sp.s - r.s);
       if (near <= 0) continue;
       const [a, b] = [spoonAt(sp, s.clock), spoonAt(sp, h.clock)];
       if (a.e * b.e < 0) this.play('swish', now, 0.05 + 0.2 * near * near, { rate: this.span(0.94, 1.06), pan: Math.sign(b.v) * -0.3 });
-      if (a.v * b.v < 0) this.play(this.take('ting'), now, 0.02 + 0.075 * near * near, { rate: this.span(0.97, 1.03), pan: clamp(b.e * 0.4, -0.8, 0.8), echo: 0.05 });
+      if (a.v * b.v < 0 && pendulums) this.play(this.take('tick'), now, 0.05 + 0.2 * near, { rate: b.v > 0 ? 0.62 : 0.52, pan: clamp(b.e * 0.4, -0.8, 0.8), echo: 0.06 });
+      else if (a.v * b.v < 0) this.play(this.take('ting'), now, 0.02 + 0.075 * near * near, { rate: this.span(0.97, 1.03), pan: clamp(b.e * 0.4, -0.8, 0.8), echo: 0.05 });
       const body = r.e + tuning.balance.comHeight * Math.sin(r.phi);
       if (Math.abs(sp.s - r.s) < tuning.hazard.spoon.length && Math.abs(body - b.e) < tuning.hazard.spoon.width && now > this.nextTing) {
         this.nextTing = now + 0.5;
         this.play(this.take('ting'), now, 0.26, { rate: 0.9, pan: b.e * 0.2, echo: 0.08 });
       }
+    }
+    // --- Clock hands: three ticks before one goes, its gears while it turns, and a clunk as it lands.
+    for (const q of track.hands) {
+      const off = q.s - r.s;
+      const near = off > 0 ? smoothstep(34, 5, off) : smoothstep(-16, -2, off);
+      if (near <= 0) continue;
+      const [was, is] = [handAt(q, s.clock), handAt(q, h.clock)];
+      const beat = (soon: number): number => (soon > 0 && soon < 1 ? 1 + Math.floor(soon * 3) : 0);
+      if (!is.turning && beat(is.soon) > (was.turning ? 0 : beat(was.soon))) this.play(this.take('tick'), now, (0.14 + 0.05 * beat(is.soon)) * near, { rate: 0.94 + 0.06 * beat(is.soon), pan: -0.12, echo: 0.08 });
+      if (is.turning && !was.turning) this.play('gears', now, 0.34 * near, { rate: 2 / tuning.hazard.hand.turn, pan: -0.15, echo: 0.06 });
+      if (was.turning && !is.turning) this.play(this.take('clunk'), now, 0.36 * near, { rate: this.span(0.95, 1.05), pan: -0.1, echo: 0.12 });
     }
     // --- Saucers: a hum as one comes near, and a clear ring once the biscuit is on it.
     if (track.saucers.length) {

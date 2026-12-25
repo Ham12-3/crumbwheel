@@ -93,6 +93,8 @@ export function stepRider(
   const g = b.gravity;
   const assist = tuning.assist[mode];
   const here = track.at(r.s);
+  const wasDeck = track.hands.length && world ? world.deck(r.s, time) : null;
+  if (wasDeck) Object.assign(here, { grade: wasDeck.grade, solid: wasDeck.solid });
   const surface = tuning.surfaces[here.surface];
   const h = tuning.hazard;
   const breaks = track.planks.length > 0 && world !== undefined;
@@ -177,10 +179,17 @@ export function stepRider(
   r.wheelAngle += (r.v / tuning.wheel.radius) * dt;
 
   const q = track.at(r.s);
+  const deck = track.hands.length && world ? world.deck(r.s, time) : null;
+  if (deck) Object.assign(q, deck);
   const snapped = breaks && world.broken(r.s, time);
   const supported = q.solid && !snapped && Math.abs(r.e) <= q.width / 2 + 0.03;
   const floor = q.y;
 
+  // The end of a tilted hand is a step. A small one is climbed, a big one stops the wheel dead.
+  if (r.grounded && supported && !deck !== !wasDeck && floor - r.y > 0.03) {
+    if (floor - r.y > h.hand.step) return 'lip';
+    r.v *= 1 - (floor - r.y) * h.hand.trip;
+  }
   if (r.grounded) {
     const free = r.y + r.vy * dt - 0.5 * g * dt * dt;
     if (!supported || floor < free - 0.03) {

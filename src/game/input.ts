@@ -17,6 +17,8 @@ export class Input {
   /** The thumb that steers, wherever it came down. */
   thumb: Thumb | null = null;
   readonly tilt = new Tilt();
+  /** Whether the last thing touched was the glass of a phone, which has no way to brake. */
+  onGlass = false;
   /** Whether a gamepad has steered this visit. */
   padSeen = false;
   private padHop = false;
@@ -30,6 +32,7 @@ export class Input {
       if (e.metaKey || e.ctrlKey) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
+      this.onGlass = false;
       this.keys.add(e.code);
       if (e.code === 'Space') this.hopQueued = true;
       if (e.code === 'KeyR') this.retryQueued = true;
@@ -39,6 +42,7 @@ export class Input {
     surface.addEventListener('pointerdown', (e) => {
       (document.activeElement as HTMLElement | null)?.blur();
       if (e.pointerType === 'mouse') return;
+      this.onGlass = true;
       surface.setPointerCapture(e.pointerId);
       // Tilting, or with a thumb already steering, a touch can only mean hop, so it hops at once.
       if (this.tilt.lean !== null || this.thumb) this.hopQueued = true;
@@ -79,6 +83,7 @@ export class Input {
     if (pad) {
       const x = pad.axes[0] ?? 0;
       if (Math.abs(x) > 0.12) this.padSeen = true;
+      if (Math.abs(x) > 0.12) this.onGlass = false;
       if (Math.abs(x) > 0.12) lean = Math.sign(x) * ((Math.abs(x) - 0.12) / 0.88);
       const drive = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
       if (Math.abs(drive) > 0.05) throttle = drive;

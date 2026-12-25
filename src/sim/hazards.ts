@@ -4,7 +4,7 @@
  */
 import { clamp, rad, smoothstep, wrapAngle } from './math.ts';
 import type { Rider } from './rider.ts';
-import type { Pour, Spoon, Track, Wind } from './track.ts';
+import type { Hand, Pour, Spoon, Track, Wind } from './track.ts';
 import { tuning } from './tuning.ts';
 
 /** A flat spot. `at` is the wheel angle at which its middle touches the ground, `half` is half its width as an angle. */
@@ -43,6 +43,21 @@ export function spoonAt(sp: Spoon, t: number): { e: number; v: number } {
 export function pourAt(p: Pour, t: number): { tip: number; flow: number } {
   const q = (((t / p.period + p.phase) % 1) + 1) % 1;
   return { tip: smoothstep(0.2, 0.42, q) * (1 - smoothstep(0.76, 0.92, q)), flow: smoothstep(0.42, 0.45, q) * (1 - smoothstep(0.74, 0.79, q)) };
+}
+
+/**
+ * A clock hand at time `t`. `angle` goes from 0, lying level, through half a circle, where it lies level again.
+ * It turns the way clocks do: seen from outside, the far end goes down first. `soon` runs from 0 to 1 as it gets ready to turn.
+ */
+export function handAt(h: Hand, t: number): { angle: number; turning: boolean; soon: number } {
+  const { turn, warn, jerk } = tuning.hazard.hand;
+  const at = ((((t / h.period + h.phase) % 1) + 1) % 1) * h.period;
+  const still = h.period - turn;
+  if (at >= still) return { angle: Math.PI * smoothstep(0, 1, (at - still) / turn), turning: true, soon: 1 };
+  const soon = clamp((at - still + warn) / warn, 0, 1);
+  // Three ticks: a quick jerk each, dying away.
+  const beat = (soon * 3) % 1;
+  return { angle: soon > 0 ? jerk * Math.sin(beat * 14) * Math.exp(-beat * 5) : 0, turning: false, soon };
 }
 
 /** 0 to 1: how hard a gust blows at time `t`. Calm for the first third of each round. */
@@ -106,6 +121,19 @@ export class Hazards {
   broken(s: number, t: number): boolean {
     const i = this.plankAt(s);
     return i >= 0 && t >= this.touched[i]! + this.track.planks[i]!.fuse;
+  }
+
+  /** What a clock hand offers at `s`, or null where the road does not run over one. */
+  deck(s: number, t: number): { y: number; grade: number; solid: boolean } | null {
+    const h = this.track.handOver(s);
+    if (!h) return null;
+    const { angle } = handAt(h, t);
+    // Past upright it is the other end that comes round.
+    const lean = angle > Math.PI / 2 ? angle - Math.PI : angle;
+    const y = this.track.at(h.s).y;
+    const grade = -Math.tan(lean);
+    const solid = Math.abs(grade) < tuning.hazard.hand.steep && Math.abs(s - h.s) <= h.r * Math.cos(lean) + 0.02;
+    return solid ? { y: y + (s - h.s) * grade, grade, solid } : { y, grade: 0, solid };
   }
 
   /** 0 untouched, 1 about to snap, above 1 gone. */

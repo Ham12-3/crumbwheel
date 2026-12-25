@@ -1,3 +1,6 @@
 tea       keys  finished 60/60  falls a ride 1.72 (most 8)  fell in first 15 s 0  average 117 s  worst places 80-100 m ×9, 180-200 m ×8, 200-220 m ×7, 300-320 m ×7, 140-160 m ×6  (edge 91, lip 6, balance 6)
 tea       thumb finished 60/60  falls a ride 1.63 (most 6)  fell in first 15 s 0  average 112 s  worst places 340-360 m ×9, 200-220 m ×8, 220-240 m ×8, 360-380 m ×8, 120-140 m ×6  (edge 98)
 tea       tilt  finished 60/60  falls a ride 1.25 (most 5)  fell in first 15 s 0  average 111 s  worst places 360-380 m ×11, 200-220 m ×7, 240-260 m ×6, 420-440 m ×6, 220-240 m ×5  (edge 74, lip 1)
+tower     keys  finished 60/60  falls a ride 2.02 (most 6)  fell in first 15 s 3  average 123 s  worst places 60-80 m ×10, 300-320 m ×10, 400-420 m ×10, 100-120 m ×8, 320-340 m ×8  (edge 105, balance 11, gap 4, lip 1)
+tower     thumb finished 60/60  falls a ride 1.95 (most 7)  fell in first 15 s 0  average 122 s  worst places 320-340 m ×22, 60-80 m ×11, 200-220 m ×8, 180-200 m ×6, 240-260 m ×6  (edge 116, lip 1)
+tower     tilt  finished 60/60  falls a ride 1.32 (most 4)  fell in first 15 s 0  average 117 s  worst places 320-340 m ×9, 60-80 m ×8, 440-460 m ×8, 340-360 m ×7, 140-160 m ×5  (edge 76, lip 1, gap 2)

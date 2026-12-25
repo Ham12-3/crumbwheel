@@ -137,11 +137,11 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
 /** Builds the road and returns where its slabs meet, which is where it needs holding up. */
 export function buildWaffle(track: Track, material: THREE.Material, scatter: Scatter): number[] {
   const end = Math.floor(track.length / 0.5) * 0.5;
-  // Joints fall at every gap as well as every SLAB_LENGTH.
+  // Joints fall at every gap, saucer and clock hand as well as every SLAB_LENGTH.
   // Wafer is laid separately, so waffle stops where it starts.
   const beds = track.planks.filter((p) => track.at(p.from - 0.1).surface !== 'wafer' || !track.solidAt(p.from - 0.1)).map((p) => p.from);
   const ends = track.planks.filter((p) => track.at(p.to + 0.1).surface !== 'wafer' || !track.solidAt(p.to + 0.1)).map((p) => p.to);
-  const cuts = [...new Set([0, end, ...track.gaps.flatMap((g) => [g.from, g.to]), ...track.saucers.flatMap((q) => [q.s - q.r, q.s + q.r]), ...beds, ...ends].map((s) => Math.round(s * 1000) / 1000))].sort((a, b) => a - b);
+  const cuts = [...new Set([0, end, ...track.gaps.flatMap((g) => [g.from, g.to]), ...[...track.saucers, ...track.hands].flatMap((q) => [q.s - q.r, q.s + q.r]), ...beds, ...ends].map((s) => Math.round(s * 1000) / 1000))].sort((a, b) => a - b);
   const joints: number[] = [];
   let i = 0;
   for (let c = 0; c + 1 < cuts.length; c++) {

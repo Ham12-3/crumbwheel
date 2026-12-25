@@ -14,6 +14,7 @@ import type { House, OnRoof, Place } from './places.ts';
 import { LINE_HIGH } from './perils.ts';
 import { NO_AO_LAYER } from './post.ts';
 import { TABLE_HALF, TABLE_PITCH, TABLE_TALL, layTable } from './tea.ts';
+import { bracket, buildTower, hider } from './tower.ts';
 import { Scatter, complete, seeded } from './scatter.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
@@ -34,6 +35,11 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   o.rotation.order = 'YZX';
   const field = new Scatter(props, mats.named);
   group.add(field.group);
+  if (place.tower) {
+    field.hides = hider(place.tower);
+    // The road climbs over its own first roof, so that roof goes in smaller pieces.
+    field.cell = 24;
+  }
   const at = (x: number, y: number, z: number, turn: Turn = [0, 0, 0], scale: number | [number, number, number] = 1): THREE.Matrix4 => {
     o.position.set(x, y, z);
     o.rotation.set(...turn);
@@ -244,6 +250,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   const tie = (p: THREE.Vector3, heading: number): void => void knots.push(at(p.x, p.y, p.z, [0, -heading, 0]));
   for (const s of joints) {
     const q = track.at(s);
+    if (place.tower && bracket(track, place.tower, s, between)) continue;
     if (place.bakery && ground(q.x, q.z) === null && q.x < 28.5) continue; // the cooling rack holds this part
     const half = q.width / 2;
     const spot = (e: number, y: number, lean = 0): THREE.Vector3 => new THREE.Vector3(q.x - Math.sin(q.heading) * e + Math.cos(q.heading) * lean, y, q.z + Math.cos(q.heading) * e + Math.sin(q.heading) * lean);
@@ -317,7 +324,8 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
     const points = Array.from({ length: 9 }, (_, i) => a.clone().lerp(b, i / 8).add(new THREE.Vector3(0, sag * ((i / 4 - 1) ** 2 - 1), 0)));
     cords.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, thick, 6));
   };
-  for (const sp of track.spoons) {
+  if (place.tower) buildTower(track, place, field, at, block, group, assets, mats.named);
+  else for (const sp of track.spoons) {
     const q = track.at(sp.s);
     const top = q.y + LINE_HIGH + 0.25;
     const ends = [-1, 1].map((side) => {

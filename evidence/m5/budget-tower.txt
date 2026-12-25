@@ -1,0 +1,14 @@
+climbUp      177 draws, 1344k triangles in view; 753 draws, 5737k triangles over all passe
+hand2        180 draws, 1481k triangles in view; 791 draws, 6525k triangles over all passe
+handAhead    156 draws, 1237k triangles in view; 713 draws, 5558k triangles over all passe
+handLast     178 draws, 1311k triangles in view; 714 draws, 5484k triangles over all passe
+handPair     145 draws, 1187k triangles in view; 665 draws, 5166k triangles over all passe
+handTurning  155 draws, 1212k triangles in view; 711 draws, 5510k triangles over all passe
+pendulum     136 draws, 1119k triangles in view; 638 draws, 5048k triangles over all passe
+spawn        245 draws, 1314k triangles in view; 903 draws, 4682k triangles over all passe
+theEnd       159 draws, 1283k triangles in view; 743 draws, 6228k triangles over all passe
+topEnd       156 draws, 1273k triangles in view; 744 draws, 6096k triangles over all passe
+towerGap     164 draws, 1340k triangles in view; 670 draws, 5401k triangles over all passe
+towerHigh    172 draws, 1308k triangles in view; 695 draws, 5616k triangles over all passe
+towerPlanks  179 draws, 1423k triangles in view; 789 draws, 6546k triangles over all passe
+towerTurn    139 draws, 1219k triangles in view; 650 draws, 5353k triangles over all passe

@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import type { Textures } from './assets.ts';
+import type { Place } from './places.ts';
 import type { Quality } from './quality.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
@@ -15,15 +16,20 @@ const el = (ELEVATION * Math.PI) / 180;
 const az = (AZIMUTH * Math.PI) / 180;
 export const SUN = new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), -Math.sin(az) * Math.cos(el));
 export const SUN_COLOR = new THREE.Color(1, 0.67, 0.4);
+const NOON = new THREE.Color(1, 0.84, 0.64);
 export const FOG_TOP = -43;
-export const sunDir = vec3(SUN.x, SUN.y, SUN.z);
+export const sunDir: Node = uniform(SUN);
+/** How far the morning has got, 0 to 1. It stays at 0 except where the sun climbs as you ride. */
+const morning: Node = uniform(0);
 /** 0 facing away from the sun, 1 facing it. */
 const sunward = (dir: Node): Node => dot(dir, sunDir).mul(0.5).add(0.5);
 
 /** Colour of thick air in a direction: cool blue, warming towards the sun. */
 export const air = Fn(([dir]: [Node]) => {
   const w = sunward(dir);
-  return mix(vec3(0.3, 0.385, 0.53), vec3(0.6, 0.56, 0.6), smoothstep(0.35, 0.85, w)).add(vec3(0.8, 0.36, 0.09).mul(pow(w, 8)));
+  const cool = mix(vec3(0.3, 0.385, 0.53), vec3(0.42, 0.54, 0.74), morning);
+  const warm = mix(vec3(0.6, 0.56, 0.6), vec3(0.74, 0.74, 0.78), morning);
+  return mix(cool, warm, smoothstep(0.35, 0.85, w)).add(mix(vec3(0.8, 0.36, 0.09), vec3(0.62, 0.42, 0.18), morning).mul(pow(w, 8)));
 });
 
 export interface Light {
@@ -31,18 +37,28 @@ export interface Light {
   dome: THREE.Mesh;
   /** Copies the sky into the lighting. Call once, after the renderer starts. */
   bake: (renderer: THREE.WebGPURenderer, scene: THREE.Scene) => void;
+  /** Where the sun climbs: 0 at the start of the ride, 1 at the finish. */
+  rise: (t: number) => void;
   follow: (x: number, y: number, z: number) => void;
   resized: () => void;
   wind: Node;
 }
 
-export function makeLight(maps: Textures, quality: Quality): Light {
+export function makeLight(maps: Textures, quality: Quality, sunrise?: Place['sunrise']): Light {
+  const rise = (t: number): void => {
+    if (!sunrise) return;
+    const [left, up] = [0, 1].map((k) => THREE.MathUtils.degToRad(sunrise.from[k]! + (sunrise.to[k]! - sunrise.from[k]!) * t)) as [number, number];
+    SUN.set(Math.cos(left) * Math.cos(up), Math.sin(up), -Math.sin(left) * Math.cos(up));
+    morning.value = t;
+    sun.color.copy(SUN_COLOR).lerp(NOON, t);
+    sun.intensity = 7 + 2 * t;
+  };
   const wind = uniform(1);
   const skyColor = Fn(([dir, detail]: [Node, Node]) => {
     const h = max(dir.y, 0);
     const w = sunward(dir);
-    const col = mix(air(dir), vec3(0.34, 0.47, 0.72), smoothstep(0.02, 0.32, h)).toVar();
-    col.assign(mix(col, vec3(0.13, 0.25, 0.52), smoothstep(0.2, 0.95, h)));
+    const col = mix(air(dir), mix(vec3(0.34, 0.47, 0.72), vec3(0.36, 0.56, 0.9), morning), smoothstep(0.02, 0.32, h)).toVar();
+    col.assign(mix(col, mix(vec3(0.13, 0.25, 0.52), vec3(0.12, 0.31, 0.68), morning), smoothstep(0.2, 0.95, h)));
     // Thin high cloud, lit from below on the sun's side.
     const at = dir.xz.div(h.add(0.1)).mul(vec2(0.075, 0.15));
     const drift = time.mul(0.0006);
@@ -77,7 +93,7 @@ export function makeLight(maps: Textures, quality: Quality): Light {
   (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = csm;
 
   return {
-    sun, dome, wind,
+    sun, dome, wind, rise,
     bake: (renderer, scene) => {
       const room = new THREE.Scene();
       const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
@@ -86,7 +102,16 @@ export function makeLight(maps: Textures, quality: Quality): Light {
       const mu = max(dot(dir, sunDir), 0);
       mat.colorNode = mix(skyColor(dir, float(0.6)).sub(vec3(1.0, 0.8, 0.55).mul(smoothstep(0.99925, 0.9996, mu).mul(22))), vec3(0.17, 0.18, 0.215), smoothstep(0.02, -0.25, dir.y));
       room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), mat));
-      scene.environment = new THREE.PMREMGenerator(renderer).fromScene(room, 0.02).texture;
+      const sky = (): THREE.Texture => new THREE.PMREMGenerator(renderer).fromScene(room, 0.02).texture;
+      if (sunrise) {
+        // One sky for each end of the ride, mixed as the sun climbs.
+        rise(1);
+        const late = sky();
+        rise(0);
+        const early = sky();
+        scene.environment = early;
+        (scene as THREE.Scene & { environmentNode: unknown }).environmentNode = mix(T.pmremTexture(early), T.pmremTexture(late), morning);
+      } else scene.environment = sky();
       scene.environmentIntensity = 0.85;
     },
     follow: (x, y, z) => {

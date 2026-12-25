@@ -7,6 +7,7 @@
 import { Bot } from '../src/sim/bot.ts';
 import { clamp, makeRng } from '../src/sim/math.ts';
 import type { RiderInput } from '../src/sim/rider.ts';
+import { phoneThrottle } from '../src/sim/pace.ts';
 import { Run } from '../src/sim/run.ts';
 import { TRACKS } from '../src/sim/tracks.ts';
 import type { TrackId } from '../src/sim/tracks.ts';
@@ -27,19 +28,19 @@ class Hands {
     this.phase = rng() * 100;
     this.crooked = (rng() - 0.5) * 3;
   }
-  feel(want: RiderInput): RiderInput {
+  feel(want: RiderInput, run: Run): RiderInput {
     if (this.hold === 'keys') return want;
     this.t += DT;
     if (this.hold === 'thumb') {
       // 56 px is full lean and a thumb slides about 450 px a second.
       this.lean += clamp(want.lean - this.lean, -8 * DT, 8 * DT);
-      return { lean: this.lean, throttle: 0, hop: want.hop };
+      return { lean: this.lean, throttle: phoneThrottle(run.track, run.hazards.clock, run.rider), hop: want.hop };
     }
     // People turn it about 20 degrees, a wrist turns about 110 degrees a second, and it shakes a little.
     const aim = want.lean * 20 + this.crooked;
     this.lean += clamp(aim - this.lean, -110 * DT, 110 * DT);
     const deg = this.lean + 0.8 * Math.sin(this.t * 23 + this.phase) + 0.8 * Math.sin(this.t * 7 + this.phase * 2);
-    return { lean: leanFromTilt(deg), throttle: 0, hop: want.hop };
+    return { lean: leanFromTilt(deg), throttle: phoneThrottle(run.track, run.hazards.clock, run.rider), hop: want.hop };
   }
 }
 
@@ -56,7 +57,7 @@ for (const hold of ['keys', 'thumb', 'tilt'] as Hold[]) {
     const hands = new Hands(hold, seed);
     let spawns = 0;
     while (run.phase !== 'finished' && run.time < 240) {
-      run.step(hands.feel(bot.next(run)));
+      run.step(hands.feel(bot.next(run), run));
       if (run.spawns !== spawns) {
         spawns = run.spawns;
         bot.reset();

@@ -214,7 +214,7 @@ await Promise.all([
     await key(p, 'keyUp', 'Escape');
     await wait(100);
     const links = await p.js<string[]>('[...document.querySelectorAll("#panel nav a")].map((a) => a.textContent + (a.hasAttribute("aria-current") ? " (here)" : ""))');
-    check('the pause panel lists the levels and marks this one', links.length === 4 && links[1]!.endsWith('(here)'), links.join(', '));
+    check('the pause panel lists the levels and marks this one', links.length === 5 && links[1]!.endsWith('(here)'), links.join(', '));
     await key(p, 'keyDown', 'Escape');
     await key(p, 'keyUp', 'Escape');
     await p.js('(() => { const r = crumbwheel.run; r.lantern = r.track.lanterns.at(-1); r.respawn(); crumbwheel.setBot(1); })()');
@@ -258,6 +258,28 @@ await Promise.all([
     check('level 4: saucers turn', Math.abs(tea.turned) > 0.1, tea.turned);
     check('level 4: a pool soaks the biscuit', tea.wet > 0.05, tea.wet);
     check('level 4: the pot pours when it should', tea.streams >= 1, tea.streams);
+    // Level 5: the hand on screen lies where the simulation says it does, and the sun climbs.
+    await p.open('/?track=tower', 1280, 720);
+    const clock = await p.js<{ still: number; upright: number; low: number; high: number }>(`(async () => {
+      const c = crumbwheel, r = c.run, h = r.track.hands[0];
+      const pause = (ms) => new Promise((q) => setTimeout(q, ms));
+      const drawn = () => Math.abs(Math.sin(c.clockwork.group.children[0].children[0].rotation.z));
+      const at = async (t) => { r.hazards.clock = (3 - h.phase) * h.period + t; await pause(60); return drawn(); };
+      const still = await at(1), upright = await at(h.period - 1.05);
+      const low = c.light.sun.position.y - c.light.sun.target.position.y;
+      r.lantern = r.track.lanterns.at(-1); r.respawn(); r.time = 0; await pause(200);
+      const high = c.light.sun.position.y - c.light.sun.target.position.y;
+      return { still, upright, low, high };
+    })()`);
+    await p.js(`(() => { const c = crumbwheel; c.setBot(null); c.run.restart(); c.stage(c.run.track.hands[0].s - 20); })()`);
+    await wait(250);
+    const said = await p.js<string>('document.querySelector("#hint").hidden ? "nothing" : document.querySelector("#hint").textContent');
+    await key(p, 'keyDown', 'ArrowDown');
+    await wait(250);
+    await key(p, 'keyUp', 'ArrowDown');
+    check('level 5: says how to slow down before the first hand, until you do', /slows you down/.test(said) && await p.js<boolean>('!/slows/.test(document.querySelector("#hint").textContent) || document.querySelector("#hint").hidden'), said);
+    check('level 5: a clock hand lies flat, then stands up', clock.still < 0.05 && clock.upright > 0.9, `${clock.still.toFixed(2)}, ${clock.upright.toFixed(2)}`);
+    check('level 5: the sun is higher at the top', clock.high > clock.low * 1.5, `${clock.low.toFixed(1)} to ${clock.high.toFixed(1)}`);
     errors.push(...p.errors);
   }),
   group('touch', async (p) => {
@@ -293,6 +315,16 @@ await Promise.all([
     await press('hop');
     await wait(120);
     check('touch: the Hop button hops', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
+    // A phone has no brake: the mouse eases off by itself when the clock hand ahead is about to turn.
+    await p.open('/?track=tower&touch', 844, 390, true);
+    const eased = await p.js<{ slowest: number; falls: number; past: boolean }>(`(async () => {
+      const c = crumbwheel, r = c.run, h = r.track.hands[0];
+      c.stage(h.s - 14); r.hazards.clock = (3 - h.phase) * h.period + h.period - 3.4;
+      let slowest = 9;
+      for (let i = 0; i < 260 && r.rider.s < h.s + h.r + 1 && !r.falls.length; i++) { await new Promise((q) => setTimeout(q, 60)); slowest = Math.min(slowest, r.rider.v); }
+      return { slowest, falls: r.falls.length, past: r.rider.s > h.s + h.r };
+    })()`);
+    check('phone: the mouse slows by itself for a clock hand', eased.slowest < 4.4, `${eased.slowest.toFixed(1)} m/s, ${eased.past ? 'and got across' : 'fell before crossing'}`);
     // The usability test, from its first words to the text a tester sends.
     await p.js('localStorage.clear()');
     await p.open('/?test&track=sill', 390, 844, true);

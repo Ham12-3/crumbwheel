@@ -1,4 +1,5 @@
 import { Track } from './track.ts';
+import type { Piece } from './track.ts';
 
 /** The M1 test track: eased bends, a slope up and down, a gap and a narrow plank. */
 export const testTrack = (): Track =>
@@ -274,6 +275,68 @@ export const teaTrack = (): Track =>
     { width: 3.8, surface: 'waffle' },
   );
 
+/** One corner of the clock tower, always to the left and always climbing. */
+const round = (more: Piece = {}): Piece => ({ radius: 13, angle: -90, ease: 5, grade: 0.08, width: 5, ...more });
+
+/**
+ * Level 5, The clock tower. Up out of the rooftops, then twice round the tower, one idea to each side.
+ * The clock hands alone, a pendulum alone, then each of them with something already learnt.
+ */
+export const towerTrack = (): Track =>
+  new Track(
+    'The clock tower',
+    [
+      { length: 18, width: 4.8, lantern: true, name: 'start', crystals: { count: 3, from: 0 }, kerb: true },
+      { radius: 19, angle: 22, ease: 6, width: 5, crystals: { count: 3, from: 0.5 }, kerb: true },
+      { radius: 19, angle: -22, ease: 6, width: 5, kerb: true },
+      { length: 10, width: 4.8, grade: 0.09, kerb: true, name: 'climb' },
+      // First side: a hand, slow, with a long straight to watch it from.
+      { length: 12, width: 4.8, lantern: true, name: 'handAhead', crystals: { count: 3, from: 0 }, kerb: true },
+      { length: 8, width: 2.8, hand: { period: 8 }, name: 'hand' },
+      { length: 6, width: 4.8 },
+      round({ lantern: true, crystals: { count: 4, from: -0.6 } }),
+      // Second side: a pendulum, on a steady climb.
+      { length: 10, width: 4.8, grade: 0.1, lantern: true, name: 'pendulumAhead' },
+      { length: 16, width: 5, grade: 0.03, spoons: [{ at: 5, period: 3.8, reach: 1.8 }], name: 'pendulum', crystals: { count: 4, from: 0, span: [0.5, 1] } },
+      round({ crystals: { count: 3, from: 0.6 } }),
+      // Third side: a hop.
+      { length: 10, width: 4.8, lantern: true, name: 'gapAhead' },
+      { length: 1.8, gap: true, name: 'gap' },
+      { length: 14.2, width: 4.8, grade: 0.07, crystals: { count: 4, from: -0.4, to: 0.4 } },
+      round({ lantern: true }),
+      // Fourth side: a hand that keeps better time.
+      { length: 11, width: 4.8, name: 'hand2Ahead', crystals: { count: 3, from: 0 } },
+      { length: 8, width: 2.8, hand: { period: 6.8, phase: 0.4 }, name: 'hand2' },
+      { length: 7, width: 4.8, grade: 0.04 },
+      round({ lantern: true, crystals: { count: 4, from: -0.6 } }),
+      // Round again, higher. Wafers that crack, in the wind.
+      { length: 7, width: 4.8, grade: 0.08, name: 'planksAhead' },
+      { length: 12, width: 4.8, surface: 'wafer', planks: { count: 6, fuse: 1.5 }, wind: { push: 1.2, period: 5 }, name: 'planks', crystals: { count: 3, from: 0 } },
+      { length: 7, width: 4.8 },
+      round({ lantern: true, crystals: { count: 3, from: 0.5 } }),
+      // Two hands with a landing between them.
+      { length: 6, width: 4.8, name: 'pairAhead' },
+      { length: 7, width: 2.8, hand: { period: 6.8 }, name: 'pair' },
+      { length: 6, width: 5, name: 'landing' },
+      { length: 7, width: 2.8, hand: { period: 6.8, phase: -0.3 } },
+      round({ lantern: true, crystals: { count: 4, from: -0.6 } }),
+      // A hop, then a pendulum.
+      { length: 8, width: 4.8, grade: 0.1, name: 'gap2Ahead' },
+      { length: 1.8, gap: true, name: 'gap2' },
+      { length: 16.2, width: 5, grade: 0.03, spoons: [{ at: 10, period: 3.6, reach: 1.8 }], name: 'pendulum2', crystals: { count: 3, from: 0, span: [0.75, 1] } },
+      round({ lantern: true }),
+      // The last side in the shade: a gust, then the last hand.
+      { length: 11, width: 5, wind: { push: 1.4, period: 5 }, name: 'lastAhead', crystals: { count: 3, from: -0.3 } },
+      { length: 8, width: 2.8, hand: { period: 6.6 }, name: 'lastHand' },
+      { length: 7, width: 4.8, lantern: true, grade: 0.04 },
+      round({ crystals: { count: 3, from: -0.5 } }),
+      // Out into the sun.
+      { length: 9, name: 'homeStraight' },
+      { length: 16, width: 4.4, name: 'finish' },
+    ],
+    { width: 4.4, surface: 'waffle' },
+  );
+
 /** M2: the beauty corner. A short waffle road leaving a roof ridge at sunrise. */
 export const cornerTrack = (): Track =>
   new Track(
@@ -309,6 +372,6 @@ export const surfaceTrack = (): Track =>
   );
 
 /** The levels in the order they are played. */
-export const LEVELS = ['sill', 'lines', 'chimneys', 'tea'] as const;
-export const TRACKS = { sill: sillTrack, lines: linesTrack, chimneys: chimneysTrack, tea: teaTrack, corner: cornerTrack, m1: testTrack, surfaces: surfaceTrack };
+export const LEVELS = ['sill', 'lines', 'chimneys', 'tea', 'tower'] as const;
+export const TRACKS = { sill: sillTrack, lines: linesTrack, chimneys: chimneysTrack, tea: teaTrack, tower: towerTrack, corner: cornerTrack, m1: testTrack, surfaces: surfaceTrack };
 export type TrackId = keyof typeof TRACKS;

@@ -2,13 +2,15 @@
 import * as THREE from 'three/webgpu';
 import type { Prop } from './assets.ts';
 
-/** Block size in units. */
-const CELL = 48;
 /** How far behind the rider a crowd still shows: past the camera, with room for shadows. */
 const BEHIND = 26;
 
 interface Block { ball: THREE.Sphere; reach: number[]; sets: THREE.Object3D[][]; shown: number }
 const BALL = new THREE.Sphere();
+const SPOT = new THREE.Sphere();
+const NEAR = new THREE.Vector3();
+/** How far a crowd shows round a tower. */
+const AROUND = 90;
 interface Crowd { list: { m: THREE.Matrix4; seed: number }[]; sets: THREE.InstancedMesh[]; within: number; last: THREE.Vector3 }
 export interface ScatterOptions {
   cast?: boolean;
@@ -50,6 +52,10 @@ export class Scatter {
   private readonly props: Record<string, Prop>;
   private readonly named: Record<string, THREE.Material>;
   private count = 0;
+  /** Block size in units. */
+  cell = 48;
+  /** Set where the road winds round something big: says what that hides. Things are then left out by distance, not for being behind. */
+  hides: ((eye: THREE.Vector3, ball: THREE.Sphere) => boolean) | null = null;
 
   constructor(props: Record<string, Prop>, named: Record<string, THREE.Material>) {
     this.props = props;
@@ -69,7 +75,7 @@ export class Scatter {
     items.forEach((m, i) => {
       const [x, , z] = m.elements.slice(12, 15) as [number, number, number];
       // Things without a far version are only split up when there are plenty of them.
-      const key = options.key ?? (swaps || items.length > 200 ? `${Math.floor(x / CELL)},${z < 0 ? 0 : 1}` : 'all');
+      const key = options.key ?? (swaps || items.length > 200 ? `${Math.floor(x / this.cell)},${z < 0 ? 0 : 1}` : 'all');
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push({ m, pick: i % names.length, seed: this.count++ % 60000 });
     });
@@ -117,8 +123,9 @@ export class Scatter {
     for (const mesh of c.sets) mesh.boundingSphere!.makeEmpty();
     for (const { m, seed } of c.list) {
       const [x, y, z] = [m.elements[12]!, m.elements[13]!, m.elements[14]!];
-      if (x < at.x - BEHIND) continue;
-      const k = Math.hypot(x - at.x, y - at.y, z - at.z) < c.within ? 0 : 1;
+      const away = Math.hypot(x - at.x, y - at.y, z - at.z);
+      if (this.hides ? away > AROUND || this.hides(at, SPOT.set(NEAR.set(x, y, z), 2)) : x < at.x - BEHIND) continue;
+      const k = away < c.within ? 0 : 1;
       c.sets[k]!.setMatrixAt(n[k]!, m);
       // So that a set with nothing on screen costs nothing.
       c.sets[k]!.boundingSphere!.union(BALL.copy(c.sets[k]!.geometry.boundingSphere!).applyMatrix4(m));
@@ -139,6 +146,7 @@ export class Scatter {
       // A little slack, so a block on the line does not flicker between two versions.
       let want = b.reach.findIndex((r, i) => d < r + (b.shown >= 0 && b.shown <= i ? 4 : 0));
       if (want < 0) want = b.reach.length;
+      if (this.hides?.(at, b.ball)) want = b.sets.length;
       if (want === b.shown) continue;
       b.shown = want;
       b.sets.forEach((set, i) => set.forEach((o) => (o.visible = i === want)));

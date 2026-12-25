@@ -29,6 +29,8 @@ export interface Piece {
   puddles?: { at: number; e?: number; r?: number }[];
   /** A teapot that pours on to the road, over and over, with a pool under it. */
   pours?: { at: number; e?: number; period?: number; phase?: number }[];
+  /** A clock hand spans a break in the road, held in its middle. Now and then it turns half a circle, and for that long there is no road. */
+  hand?: { period?: number; phase?: number };
   /** Tea all over the road. */
   tea?: boolean;
   lantern?: boolean;
@@ -47,6 +49,8 @@ export interface Spoon { s: number; reach: number; period: number; phase: number
 export interface Saucer { s: number; spin: number; r: number }
 export interface Puddle { s: number; e: number; r: number }
 export interface Pour { s: number; e: number; period: number; phase: number }
+/** `r` is half its length. */
+export interface Hand { s: number; r: number; period: number; phase: number }
 export interface Wind { from: number; to: number; push: number; period: number; phase: number }
 
 export interface TrackSample {
@@ -90,6 +94,7 @@ export class Track {
   readonly saucers: Saucer[] = [];
   readonly puddles: Puddle[] = [];
   readonly pours: Pour[] = [];
+  readonly hands: Hand[] = [];
   readonly kerbs: { from: number; to: number }[] = [];
   readonly gulls: { s: number; side: -1 | 1 }[] = [];
   readonly marks: Record<string, { from: number; to: number }> = {};
@@ -122,7 +127,7 @@ export class Track {
         // A round plate is narrower where you roll on and off, but its neighbours overlap the corners.
         width.push(p.saucer ? clamp(2 * Math.sqrt(across ** 2 - (at - across) ** 2), across * 1.3, across * 1.8) : (p.width ?? defaults.width));
         surface.push(p.saucer ? 'china' : (p.surface ?? defaults.surface));
-        solid.push(!p.gap);
+        solid.push(!p.gap && !p.hand);
         speed.push(p.speed ?? tuning.speed.cruise);
         tea.push(p.tea ?? false);
       }
@@ -139,6 +144,7 @@ export class Track {
         this.pours.push({ s: from * DS + q.at, e: q.e ?? 0, period: q.period ?? 4.6, phase: q.phase ?? 0 });
         this.puddles.push({ s: from * DS + q.at, e: q.e ?? 0, r: tuning.hazard.pour.pool });
       }
+      if (p.hand) this.hands.push({ s: ((from + to) / 2) * DS, r: ((to - from) / 2) * DS, period: p.hand.period ?? 6.6, phase: p.hand.phase ?? 0 });
       if (p.wind) this.winds.push({ from: from * DS, to: to * DS, push: p.wind.push, period: p.wind.period ?? 4.5, phase: p.wind.phase ?? 0 });
       if (p.gull) this.gulls.push({ s: from * DS + p.gull.at, side: p.gull.side });
       if (p.kerb) {
@@ -205,12 +211,17 @@ export class Track {
   solidAt(s: number): boolean {
     if (s < 0 || s > this.length) return false;
     for (const g of this.gaps) if (s >= g.from && s < g.to) return false;
-    return true;
+    return !this.handOver(s);
   }
 
   /** Whether there is tea underfoot. */
   wet(s: number, e: number): boolean {
     return this.at(s).tea || this.puddles.some((p) => (s - p.s) ** 2 + (e - p.e) ** 2 < p.r ** 2);
+  }
+
+  /** The clock hand that carries the road at `s`, if one does. */
+  handOver(s: number): Hand | undefined {
+    return this.hands.find((h) => s >= h.s - h.r && s < h.s + h.r);
   }
 
   /** The saucer at `s`, if there is one. */

@@ -150,6 +150,19 @@ export const tuning = {
       drag: 1.6,
       shove: 5,
     },
+    /** Clock hands that carry the road. */
+    hand: {
+      /** Seconds a half turn takes, and how long before it the hand ticks and trembles. */
+      turn: 2,
+      warn: 1.1,
+      /** How far it jerks at each tick, in radians. */
+      jerk: 0.02,
+      /** Slope beyond which nothing stays on it. */
+      steep: 0.5,
+      /** The highest step at its end the biscuit still bumps up, and the share of speed that costs for each metre of step. */
+      step: 0.4,
+      trip: 0.9,
+    },
     /** Smoke and sound show a gust this many seconds before it pushes. */
     windWarning: 0.8,
   },

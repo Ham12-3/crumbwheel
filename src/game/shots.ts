@@ -43,6 +43,13 @@ function pouring(k: StageKit, i: number, round: number): void {
   k.run.hazards.clock = (round - p.phase + 3) * p.period - 0.15;
   k.advance(0.15);
 }
+/** Just before a clock hand, `t` seconds after it last came to rest. */
+function handTurn(k: StageKit, i: number, t: number, from: number): void {
+  const h = k.track.hands[i]!;
+  k.stage(h.s - h.r + from);
+  k.run.hazards.clock = (3 - h.phase) * h.period + t - 0.2;
+  k.advance(0.2);
+}
 /** The first windy stretch, calm or in the middle of a gust. */
 function windAt(k: StageKit, want: number): void {
   const w = k.track.winds[0]!;
@@ -215,6 +222,23 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
     k.advance(0.05);
     portrait(k, [0.5, 0.75, 1.7], [0, 0.5, 0], 38);
   },
+  // Level 5.
+  towerFront: (k) => (rideFrom(k, 6, 1), portrait(k, [-6, 5, 5], [40, 14, -14], 62)),
+  handAhead: (k) => handTurn(k, 0, 0.8, -5),
+  handTurning: (k) => handTurn(k, 0, 6.9, -4.5),
+  handClose: (k) => (handTurn(k, 0, 0.8, -3), portrait(k, [-1, 2.6, 3.6], [7, -0.2, -2], 52)),
+  handSide: (k) => (handTurn(k, 0, 6.7, -3), portrait(k, [-3, 2, 6], [7, 0.4, -4], 60)),
+  hand2: (k) => handTurn(k, 1, 0.8, -5),
+  handPair: (k) => handTurn(k, 2, 0.8, -5),
+  handLast: (k) => handTurn(k, 4, 0.8, -5),
+  pendulum: (k) => rideFrom(k, mark(k, 'pendulum', -5), 1),
+  towerGap: (k) => rideFrom(k, mark(k, 'gap', -9), 1.1),
+  towerPlanks: (k) => rideFrom(k, mark(k, 'planks', -7), 1.2),
+  towerTurn: (k) => rideFrom(k, 105, 1.2),
+  towerHigh: (k) => rideFrom(k, 360, 1.2),
+  towerUnder: (k) => (k.stage(mark(k, 'pendulum', -8)), k.advance(0.05), portrait(k, [-16, -5, 14], [6, 3, -4], 60)),
+  towerAll: (k) => (k.stage(mark(k, 'climb', 2)), k.advance(0.05), portrait(k, [-55, 22, 60], [22, 14, -22], 60)),
+  topEnd: (k) => rideFrom(k, mark(k, 'homeStraight', 1), 1.2),
   calm: (k) => windAt(k, 0),
   gust: (k) => windAt(k, 1),
   windRow: (k) => rideFrom(k, mark(k, 'row', -8), 1),

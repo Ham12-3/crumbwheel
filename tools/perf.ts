@@ -1,9 +1,9 @@
-/** Frame times while the bot rides. Usage: node tools/perf.ts [part of a job's name] [sill|lines|chimneys|tea]. Runs one job at a time so they do not disturb each other. Needs `npm run dev`. */
+/** Frame times while the bot rides. Usage: node tools/perf.ts [part of a job's name] [sill|lines|chimneys|tea|tower]. Runs one job at a time so they do not disturb each other. Needs `npm run dev`. */
 import { cpus } from 'node:os';
 import { wait, withChrome } from './chrome.ts';
 
 const level = process.argv[3] ?? 'sill';
-const title = { sill: 'level 1', lines: 'level 2', chimneys: 'level 3', tea: 'level 4' }[level] ?? level;
+const title = { sill: 'level 1', lines: 'level 2', chimneys: 'level 3', tea: 'level 4', tower: 'level 5' }[level] ?? level;
 const jobs = [
   { name: `High, WebGPU 2560x1440, ${title}, start to finish`, path: '/?quality=high&fixed&bot=1', size: [2560, 1440], seconds: 0, flags: [] },
   { name: `Uncapped High, WebGPU 2560x1440, ${title}`, path: '/?quality=high&fixed&bot=2', size: [2560, 1440], seconds: 8, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] },

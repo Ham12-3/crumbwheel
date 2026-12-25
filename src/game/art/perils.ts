@@ -278,8 +278,10 @@ export function makePerils(track: Track, assets: Assets, looks: Materials, bend:
   });
   // All of them in two draws: the silver, and the twine with its string.
   const drop = BOWL_DOWN - (SPOON_LONG - 0.5);
-  const cutlery = spoons.length ? props.spoon!.map((q) => {
-    let g = q.geometry.clone().translate(0, -drop, 0);
+  // In the clock tower it is pendulums that swing across the road, on stiff rods.
+  const pendulums = !!props.pendulum;
+  const cutlery = spoons.length ? (props.pendulum ?? props.spoon!).map((q) => {
+    let g = pendulums ? q.geometry : q.geometry.clone().translate(0, -drop, 0);
     if (q.material === 'twine') {
       const string = complete(new THREE.CylinderGeometry(0.022, 0.022, drop, 6).translate(0, -drop / 2, 0));
       const plain = complete(new THREE.BufferGeometry().copy(q.geometry));
@@ -505,7 +507,8 @@ export function makePerils(track: Track, assets: Assets, looks: Materials, bend:
         g.rotation.x = -Math.asin(clamp(e / BOWL_DOWN, -1, 1));
         g.updateMatrix();
         // Each turns a little on its string.
-        m1.copy(g.matrix).multiply(m2.makeRotationY(0.25 * Math.sin(t * 1.3 + sp.phase * 9) + v * 0.04));
+        m1.copy(g.matrix);
+        if (!pendulums) m1.multiply(m2.makeRotationY(0.25 * Math.sin(t * 1.3 + sp.phase * 9) + v * 0.04));
         for (const mesh of cutlery) mesh.setMatrixAt(hung, m1);
         hung++;
       }

@@ -112,7 +112,7 @@ const sounds: Record<string, () => Wave> = {
 const many = (name: string, count: number, make: (rng: () => number, i: number) => Wave): void => {
   for (let i = 0; i < count; i++) sounds[`${name}${i}`] = () => make(makeRng(name.length * 991 + i * 37 + name.charCodeAt(0)), i);
 };
-export const COUNTS = { tap: 6, step: 6, crumb: 6, land: 3, squeak: 5, fall: 3, song: 5, chirp: 4, wafer: 5, crack: 4, snap: 3, thump: 3, gull: 3, flap: 3, ting: 3, lid: 4, splash: 3 } as const;
+export const COUNTS = { tap: 6, step: 6, crumb: 6, land: 3, squeak: 5, fall: 3, song: 5, chirp: 4, wafer: 5, crack: 4, snap: 3, thump: 3, gull: 3, flap: 3, ting: 3, lid: 4, splash: 3, tick: 4, clunk: 3 } as const;
 
 // Rolling over a ridge: a soft, bready knock.
 many('tap', COUNTS.tap, (rng) => {
@@ -242,6 +242,31 @@ many('splash', COUNTS.splash, (rng, i) => {
   return finish(x, 0.5, 0.003, 0.08);
 });
 sounds.swish = () => finish(filter(noise(0.6, 890), 'band', (t) => 500 + 1100 * swell(t, 0.26, 0.04, 0.28), 1.3).map((v, i) => v * swell(i / RATE, 0.26, 0.04, 0.28)), 0.5, 0.02, 0.06);
+
+// --- The clock. A tick you feel in the wood; the hand's gears running; the hand landing home; a peal for whoever gets to the top.
+many('tick', COUNTS.tick, (rng, i) => {
+  const hz = lerp(860, 1020, rng()) * (i % 2 ? 0.8 : 1);
+  const x = struck(0.32, [[hz, 1, 0.022], [hz * 2.41, 0.45, 0.01], [hz * 0.31, 0.7, 0.05]], 0.0005);
+  mixIn(x, x.slice(), 0.021, 0.35);
+  return finish(filter(x, 'low', 5200), 0.55, 0.0006, 0.08);
+});
+sounds.gears = () => {
+  // Two seconds, as long as the hand takes to turn, busiest half way round.
+  const x = filter(noise(2, 960), 'band', (t) => 240 + 420 * Math.sin((Math.PI * t) / 2), 1.2).map((v, i) => v * 0.5 * Math.sin((Math.PI * i) / RATE / 2));
+  const rng = makeRng(961);
+  for (let t = 0.1, n = 0; t < 1.85; t += lerp(0.16, 0.045, Math.sin((Math.PI * t) / 2)), n++) {
+    const hz = lerp(1150, 1420, rng());
+    mixIn(x, struck(0.06, [[hz, 1, 0.009], [hz * 1.9, 0.5, 0.005], [hz * 0.36, 0.5, 0.014]], 0.0005), t, 0.3 + 0.25 * Math.sin((Math.PI * t) / 2));
+  }
+  return finish(x, 0.6, 0.02, 0.05);
+};
+many('clunk', COUNTS.clunk, (rng) => {
+  const hz = lerp(118, 142, rng());
+  const x = struck(0.8, [[hz, 1, 0.09], [hz * 2.7, 0.5, 0.06], [hz * 7.3, 0.3, 0.13], [hz * 11.9, 0.16, 0.07]], 0.0015);
+  mixIn(x, x.slice(0, Math.round(0.2 * RATE)), 0.07, 0.35);
+  return finish(filter(x, 'low', 3600), 0.65, 0.001, 0.2);
+});
+sounds.peal = () => finish(filter(struck(5, [[262, 0.4, 2.4], [524, 0.9, 1.7], [623, 0.5, 1.2], [786, 0.4, 0.9], [1048, 0.7, 0.8], [1572, 0.2, 0.35], [2110, 0.1, 0.18]], 0.004), 'low', 3400), 0.5, 0.003, 0.8);
 
 // --- The mouse.
 sounds.hop = () => {
