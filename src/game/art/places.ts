@@ -23,13 +23,23 @@ export interface Place {
   /** More brick end walls. */
   gables?: { x: number; ridge: number }[];
   /** Washing strung between two poles: x of each end, z, height, and what hangs where. */
-  lines?: { from: number; to: number; z: number; y: number; items: [string, number][] }[];
+  lines?: { from: number; to: number; z: number; y: number; items: [string, number][]; /** What hangs there at Christmas instead. */ xmas?: [string, number][] }[];
   /** Bunting over the finish. */
   bunting?: boolean;
   /** Two canes carry the road across here. */
   alley?: { from: number; to: number };
   /** Clothes line on two props: x of each end, z, height. */
   washing?: { from: number; to: number; z: number; y: number; towels: number[] };
+  /** Father Christmas and the trees. The first number is always which stack. */
+  xmas?: {
+    /** On a stack's ledge: how far along it, and which way he faces. */
+    waving: [number, number, number][];
+    /** Climbing into a pot, or head first down one: which pot. */
+    climbing: [number, number][];
+    stuck: [number, number][];
+    /** Growing out of a pot: which pot, and how big. */
+    trees: [number, number, number][];
+  };
   lost: Lost[];
   feather: [number, number, number];
 }
@@ -58,6 +68,7 @@ export const sill: Place = {
   terraceFrom: 520, bakery: true,
   alley: { from: 262, to: 289 },
   washing: { from: 256, to: 297, z: -21, y: 8.5, towels: [265.5, 281.5] },
+  xmas: { waving: [[1, -10, Math.PI - 0.32]], climbing: [[6, 0]], stuck: [[4, 3]], trees: [[0, 0, 0.72], [3, 2, 0.95], [5, 1, 0.8], [6, 2, 0.8]] },
   lost: [
     { name: 'button', s: 34, e: 1.72, y: 0.03, turn: [0, 0.4, 0.04], scale: 0.62 },
     { name: 'ticket', s: 57, e: -1.7, y: 0.035, turn: [0.05, 0.45, 0.03], scale: 0.95 },
@@ -90,15 +101,16 @@ export const lines: Place = {
   aerials: [[50, -10.5, -9, 0.62], [174, -14, -12, 0.7], [318, -14, -11, 0.66], [446, -12, 14, 0.7]],
   terraceFrom: 600, bakery: false, bunting: true,
   lines: [
-    { from: 40, to: 92, z: 27, y: 10, items: [['shirt', 53], ['socks', 66], ['towel', 75], ['socks', 84]] },
-    { from: 150, to: 200, z: -17, y: 8.5, items: [['towel', 160], ['shirt', 176], ['socks', 190]] },
+    { from: 40, to: 92, z: 27, y: 10, items: [['shirt', 53], ['socks', 66], ['towel', 75], ['socks', 84]], xmas: [['stocking', 52], ['stocking', 58], ['coat', 70], ['trousers', 82]] },
+    { from: 150, to: 200, z: -17, y: 8.5, items: [['towel', 160], ['shirt', 176], ['socks', 190]], xmas: [['trousers', 159], ['coat', 172], ['socks', 183], ['stocking', 190]] },
     // Either side of the road across the yard. The spoons hang from lines tied between these two.
-    { from: 246, to: 289, z: 2.4, y: 8.9, items: [['shirt', 260], ['towel', 273.5], ['socks', 281]] },
-    { from: 246, to: 289, z: 17.4, y: 8.9, items: [['sheet', 268], ['socks', 285]] },
+    { from: 246, to: 289, z: 2.4, y: 8.9, items: [['shirt', 260], ['towel', 273.5], ['socks', 281]], xmas: [['stocking', 254], ['coat', 264], ['trousers', 275], ['stocking', 283]] },
+    { from: 246, to: 289, z: 17.4, y: 8.9, items: [['sheet', 268], ['socks', 285]], xmas: [['stocking', 252], ['sheet', 268], ['stocking', 285]] },
     { from: 247, to: 288, z: -20, y: 12, items: [['sheet', 267]] },
-    { from: 247, to: 288, z: 42, y: 13, items: [['shirt', 258], ['shirt', 277]] },
-    { from: 344, to: 392, z: -24, y: 8, items: [['shirt', 358], ['towel', 374], ['socks', 384]] },
+    { from: 247, to: 288, z: 42, y: 13, items: [['shirt', 258], ['shirt', 277]], xmas: [['shirt', 258], ['coat', 277]] },
+    { from: 344, to: 392, z: -24, y: 8, items: [['shirt', 358], ['towel', 374], ['socks', 384]], xmas: [['coat', 356], ['trousers', 368], ['stocking', 377], ['stocking', 384]] },
   ],
+  xmas: { waving: [[5, -10, Math.PI - 0.32]], climbing: [[2, 3]], stuck: [[6, 0]], trees: [[0, 3, 0.75], [1, 0, 0.8], [3, 3, 0.85], [8, 3, 0.85]] },
   lost: [
     { name: 'peg', s: 26, e: 1.9, turn: [0, 0.6, 0], scale: 0.9 },
     { name: 'button', s: 58, e: -1.6, y: 0.03, turn: [0, 0.4, 0.04], scale: 0.62 },
@@ -138,6 +150,7 @@ export const chimneys: Place = {
   dormers: [{ x: 92, side: 1, down: 44 }, { x: 232, side: -1, down: 46 }, { x: 446, side: -1, down: 46 }],
   aerials: [[76, -12.5, 9, 0.66], [212, -13, -12, 0.7], [360, -13, -14, 0.66], [452, -12, 12, 0.7]],
   terraceFrom: 620, bakery: false, bunting: true,
+  xmas: { waving: [[1, -10, Math.PI - 0.32]], climbing: [[5, 0]], stuck: [[6, 3], [9, 1]], trees: [[0, 0, 0.75], [1, 0, 0.7], [5, 3, 0.8], [10, 0, 0.8], [12, 1, 0.85]] },
   lost: [
     { name: 'leaf', s: 30, e: 1.9, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
     { name: 'feather', s: 52, e: 1.3, y: 0.06, turn: [0.1, 0.8, 0], scale: 0.8 },

@@ -369,5 +369,27 @@ b = Fest()
 hat(b, (.045, .165, 0), .092, .30, (-.16, 0, .075), 1, 22)
 b.object('mousehat')
 
+# ---- Father Christmas's washing: his coat and trousers, pegged by the shoulders and the waist. They hang from y = 0, along x.
+def flat(b, thin, seed):
+    v = b.v[-1]; v[:, 2] *= thin; v += (.16 * fbm3(v * .28, 3, seed))[:, None] * np.array([.6, .2, 1.6])
+def oval(rx, rz, y, n): return ring(1, 0, n) * np.array([rx, 0, rz]) + np.array([0, y, 0])
+b = Fest()
+drop = np.linspace(0, 1, 14); b.tube(np.stack([drop * 0, -.35 - 11.6 * drop, drop * 0], 1), np.interp(drop, [0, .05, .2, .55, 1], [3.6, 4.6, 4.5, 4.7, 5.9]), 22, 'felt', RED); flat(b, .2, 41)
+b.fur(oval(5.95, 1.35, -11.9, 34), .62, seg=8, seed=42); b.fur(oval(2.5, .75, -.25, 18), .5, seg=8, seed=43)
+for z in (-1.02, 1.02): b.fur(bend([(0, -.7, z * .8), (.1, -4, z), (0, -8, z * 1.05), (.05, -11.6, z * 1.15)], 14), .42, closed=False, seg=7, seed=44)
+b.tube(np.concatenate([oval(4.85, 1.12, -6.6, 24), oval(4.85, 1.12, -6.6, 1)]), .42, 6, 'paint', (.022, .018, .017)); b.v[-1][:, 1] = -6.6 + (b.v[-1][:, 1] + 6.6) * 1.35
+for z in (-1.3, 1.3): b.box((-.8, -7.35, z - .28), (.8, -5.85, z + .28), 'gold', GOLD, bevel=.06); b.box((-.45, -7.0, z - .33), (.45, -6.2, z + .33), 'paint', (.022, .018, .017))
+for s in (-1, 1):
+    b.tube(bend([(s * 3.6, -1.1, 0), (s * 5.6, -3.0, .1), (s * 6.7, -6.0, -.05), (s * 7.0, -9.0, .1)], 12), np.linspace(1.6, 1.25, 12), 14, 'felt', RED); flat(b, .55, 45 + s)
+    b.fur(oval(1.4, .85, -9.1, 14) + np.array([s * 7.0, 0, 0]), .46, seg=7, seed=47)
+b.object('coat')
+b = Fest()
+b.tube(np.array([(0, -.2, 0), (0, -1.4, 0), (0, -3.6, 0)]), [3.0, 3.1, 3.5], 20, 'felt', DEEP); flat(b, .3, 51)
+b.tube(np.concatenate([oval(3.05, .95, -.45, 20), oval(3.05, .95, -.45, 1)]), .28, 5, 'paint', (.022, .018, .017))
+for s in (-1, 1):
+    b.tube(bend([(s * 1.6, -2.6, 0), (s * 1.9, -6, .1), (s * 2.1, -10.8, 0)], 11), np.linspace(1.75, 1.35, 11), 14, 'felt', DEEP); flat(b, .5, 53 + s)
+    b.fur(oval(1.45, .8, -10.9, 14) + np.array([s * 2.1, 0, 0]), .42, seg=7, seed=55)
+b.object('trousers')
+
 export(os.path.join(BUILD, 'festive.glb'), out)
 for o in out: print('  ', o.name, sum(len(p.vertices) - 2 for p in o.data.polygons))

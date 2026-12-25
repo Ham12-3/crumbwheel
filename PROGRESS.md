@@ -1,7 +1,7 @@
 # Progress
 
 ## Now
-**M4 is built: biscuit condition, the gull, level 2 "Washing lines" and level 3 "Chimney row", and it is waiting for a person to play it.** Level 1 is still dressed for Christmas (`?plain` turns that off). M1's riding numbers are still locked (`tests/locked.test.ts`).
+**M4 is built: biscuit condition, the gull, level 2 "Washing lines" and level 3 "Chimney row", and it is waiting for a person to play it.** All three levels are dressed for Christmas (`?plain` turns that off). Phones can steer by tilting or by sliding a thumb. M1's riding numbers are still locked (`tests/locked.test.ts`).
 
 **It is online.** Play at https://crumbwheel.vercel.app. The code is at https://github.com/Ham12-3/crumbwheel (public), and every push to `master` puts a new version online.
 
@@ -23,13 +23,13 @@ M5, but only once levels 2 and 3 have been played and approved. Still open from 
 | `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `sill.py`, `festive.py`, `perils.py`, `textures.py`) |
 | `node tools/pack.ts` | Compresses models and textures into `public/` |
 | `node tools/botrun.ts sill 20 [greedy]` | 20 bot runs of level 1, or steering for crystals |
-| `node tools/playcheck.ts` | Real key, touch and gamepad events in Chrome (needs `npm run dev`) |
+| `node tools/playcheck.ts` | Real key, touch, tilt and gamepad events in Chrome (needs `npm run dev`) |
 | `node tools/capture.ts m1` | Saves every fixed view and motion strip to `evidence/m1` |
 | `node tools/perf.ts` | Frame times for a whole level, with every hitch and where it happened. Run it with nothing else going. Usage: `node tools/perf.ts "start to finish" chimneys` |
 | `node tools/film-score.ts <parts>`, `node tools/film.ts <parts>`, `zsh tools/film-cut.sh <parts> <out.mp4>` | Makes the film again: the music, the shots (needs `npm run dev`), then the join. `node tools/film.ts <folder> stills` takes three test frames of each shot |
 | `node tools/clumsy.ts` | A key-masher, to check falls are always shown first |
 
-Page options: level 1 is the default, `?track=lines` (level 2), `?track=chimneys` (level 3), `?plain` (level 1 without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
+Page options: level 1 is the default, `?track=lines` (level 2), `?track=chimneys` (level 3), `?plain` (a level without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
 
 ## Decisions
 Agreed changes to the spec:
@@ -66,7 +66,8 @@ Chosen for M3:
 - Not built yet, as the spec puts them later: medals and ghosts (M5), bite marks in the rolling sound (M4).
 
 Chosen for Christmas (asked for after M3):
-- Only the look of level 1 changes. The track, the riding and the sound are the same. The M1 track and M2 corner are not decorated.
+- Only the look of the levels changes. The tracks, the riding and the sound are the same. The M1 track and M2 corner are not decorated.
+- Levels 2 and 3 followed later. Father Christmas's washing hangs on level 2's lines, gusts carry the snow, and the gull wears a hat. No lights hang over wafer planks, spoons or the gull's strike, so each danger still reads.
 - Everything is made by `art/blender/festive.py` and `src/game/art/festive.ts`, with one shared material, so each kind of decoration is one draw.
 - Decorations switch to light far versions one by one (`Scatter.crowd`), not by block, and are dropped once well behind the rider.
 - No lights hang across a gap, where they would hide the hop. Snow stays off the middle of the road so the sugar crystals still show.
@@ -81,9 +82,23 @@ Chosen for M4:
 - Wafer planks break a moment after the wheel touches them, so keep rolling. Sugar on a broken plank falls with it and cannot be picked up. A respawn puts both back.
 - Tea is simulated and tested, and the soggy look exists, but no level has tea yet. The spec uses it in level 4 (M5).
 - Wind is felt only after the smoke leans, the leaves fly and the gust is heard.
-- Levels 2 and 3 are not decorated for Christmas. Only level 1 was asked for.
 - The finish card and the pause panel link the levels. Enter on the finish card goes on.
 - Everything new is made by `art/blender/perils.py`, `src/game/art/perils.ts` and `src/audio/synth.ts`.
+
+Chosen for phones (asked for after M4):
+- On the first visit the ride waits and asks: tilt the phone, or slide a thumb. The answer is remembered, and "Tilt to steer" in the pause panel changes it.
+- Tilt: 20 degrees is full lean, 1.5 degrees either side of level is straight. Any touch hops at once. It is worked out from gravity, so it does not matter how far back the phone is held or which way up it is.
+- Thumb: slide anywhere on the screen, not only the left half. A quick tap, a second finger or the Hop button hops.
+- iPhones ask for permission to use motion, and only over https, so tilt does not work through `npm run dev:phone` there. If a phone gives no tilt, the game says so and offers the thumb.
+- The screen is kept awake while tilting, because nothing touches it.
+- An upright phone gets a wider view that looks deeper into bends (`upright` in `src/game/camera.ts`). Other screens are unchanged.
+
+## Christmas and phone measurements
+- In view with decorations: up to 299 draws and 1.40 million triangles on level 1, 295 and 1.36 on level 2, 289 and 1.46 on level 3 (limits 300 and 1.5).
+- Mac mini, Apple M6, Chrome without a window, High at 2560x1440, each level start to finish: 60 fps, longest frame 17 ms, no hitches (`evidence/christmas/frame-rate.txt`).
+- Tests: 344 of 344. Controls: 49 of 49, with touch and tilt sent by Chrome as a phone would (`evidence/phone/controls.txt`).
+- Bot: 20 of 20 on every level with no falls.
+- Whole build: 23.7 MB (limit 25 MB).
 
 ## M4 measurements
 - Mac mini, Apple M6, Chrome without a window, High at 2560x1440, each level start to finish: 60 fps, longest frame 17 ms, no hitches. With Chrome's cap off, levels 2 and 3 average 133 and 134 fps. See `evidence/m4/perf.txt`. The gull's bill was remodelled after these runs (about 300 more triangles).
@@ -115,7 +130,7 @@ Chosen for M4:
 - In key-mashing tests about 0.4% of `classic` falls give less than 0.5 s of warning. The shortest is 0.40 s.
 - S-bends of radius 6 at 6 to 7 m/s and radius 8 at 7 m/s are left out of the 1.1 m test. They sit at or past the tightest turn possible.
 - The gap itself still looks thin from far off, but orange flags now mark both edges.
-- On an upright phone, sharp bends run off the side of the screen.
+- On an upright phone, the road 18 m ahead (about 4 s) is off the screen for up to 4% of a ride. It was 15 to 21% before the wider view.
 - About 400 m into both new levels is where novice rides fall most: the last pair of spoons on level 2, the last windy stretch with the gull on level 3.
 - In the first 15 seconds, 8 of 60 novice rides fall on level 2 and 4 of 60 on level 3. The spec says nobody should.
 - The gull is bluer in shade than photo 14, and its bill less orange than photo 15.

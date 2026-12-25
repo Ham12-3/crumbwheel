@@ -376,6 +376,15 @@ export function makePerils(track: Track, assets: Assets, looks: Materials, bend:
       wings.push(w);
       gull.add(w);
     }
+    // At Christmas it wears a hat, the mouse's own but bigger.
+    const hat = assets.props.mousehat?.[0];
+    if (hat) {
+      const worn = new THREE.Mesh(hat.geometry, looks.named.festive);
+      worn.scale.setScalar(7);
+      worn.position.set(3.9, 0.35, 0);
+      worn.castShadow = worn.receiveShadow = true;
+      gull.add(worn);
+    }
     gull.scale.setScalar(GULL_SIZE);
     gull.visible = false;
     group.add(gull);

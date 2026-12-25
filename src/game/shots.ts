@@ -106,6 +106,10 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
   bootsUp: (k) => (k.stage(mark(k, 'gap')), portrait(k, [20, 12, 14], [45, 18, 29], 34)),
   swagClose: (k) => (rideFrom(k, 34, 0.5), portrait(k, [-1.5, 1.7, 0.4], [3.5, 0.7, -2.6], 44)),
   bakery: (k) => (k.stage(8), portrait(k, [-2, 3.4, -1.6], [9, 4.5, 9], 50)),
+  washday: (k) => (k.stage(mark(k, 'line', 4)), k.advance(0.2), portrait(k, [-6, 3.4, 1.5], [14, 1.5, -9], 58)),
+  washday2: (k) => (k.stage(44), portrait(k, [0, 4, 0], [22, 2, 14], 50)),
+  stackA: (k) => (k.stage(100), portrait(k, [-3, 3, 0], [30, 3, 16], 52)),
+  rowSide: (k) => (k.stage(mark(k, 'wind', 4)), portrait(k, [-6, 4, 0], [14, 0, -9], 60)),
   // Levels 2 and 3. `ride` names work on whichever level has the mark.
   planksAhead: (k) => rideFrom(k, mark(k, 'planks', -9), 0.9),
   onPlanks: (k) => rideFrom(k, mark(k, 'planks', -1), 1.4),

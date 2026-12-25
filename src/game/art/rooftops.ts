@@ -276,9 +276,9 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
     const [a, b] = [inside[0]!, inside.at(-1)!];
     for (const e of [-1.15, 1.15]) between(new THREE.Vector3(a.x, a.y - THICKNESS - 0.24, a.z + e), new THREE.Vector3(b.x, b.y - THICKNESS - 0.24, b.z + e), 2.1);
   }
-  const washing = [...(place.washing ? [{ ...place.washing, items: place.washing.towels.map((x): [string, number] => ['towel', x]) }] : []), ...(place.lines ?? [])];
+  const washing = [...(place.washing ? [{ ...place.washing, items: place.washing.towels.map((x): [string, number] => ['towel', x]) }] : []), ...(place.lines ?? []).map((w) => (stage.festive && w.xmas ? { ...w, items: w.xmas } : w))];
   const highAt = (w: (typeof washing)[number], x: number): number => w.y - 1.6 * (1 - ((2 * (x - w.from)) / (w.to - w.from) - 1) ** 2);
-  const WIDE: Record<string, number[]> = { towel: [-6.4, 0, 6.4], sheet: [-12.4, -4, 4, 12.4], shirt: [-7.8, 0, 7.8], socks: [-1.7, 1.7] };
+  const WIDE: Record<string, number[]> = { towel: [-6.4, 0, 6.4], sheet: [-12.4, -4, 4, 12.4], shirt: [-7.8, 0, 7.8], socks: [-1.7, 1.7], stocking: [0], coat: [-3.4, 3.4], trousers: [-2.4, 2.4] };
   const pegs: THREE.Matrix4[] = [];
   const cords: THREE.BufferGeometry[] = [];
   for (const w of washing) {
@@ -406,7 +406,8 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
 
   if (stage.detail) dress(track, place, mats, field, at, rng, !stage.festive);
   const festive = stage.festive ? decorate(track, place, assets, mats.named, field, group, at) : null;
-  if (festive && stage.effects) group.add(makeSnowfall(assets.textures, 1500));
+  const carried = T.uniform(0);
+  if (festive && stage.effects) group.add(makeSnowfall(assets.textures, 1500, carried));
   const fogSheets = stage.effects ? makeFogSea(assets) : [];
   fogSheets.forEach((m) => group.add(m));
   if (stage.effects) group.add(makeMotes());
@@ -422,6 +423,8 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
       });
       field.update(eye.set(x, y, z));
       festive?.update(dt, eye);
+      // Gusts carry the snow across the road, the same way as the smoke.
+      if (stage.wind) carried.value += (stage.wind as unknown as { value: number }).value * dt * 7;
       for (const t of trinkets) {
         // On the longer levels the far ones are lost in haze anyway.
         if (place.bunting) t.whole.visible = t.at.distanceTo(eye) < 210;

@@ -44,3 +44,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #c9cfd4; fon
 #panel nav a[aria-current] { font-weight: 600; text-decoration: none; }
 #card a:focus-visible { outline: 2px solid #a4561f; outline-offset: 2px; }
 #panel :focus-visible, #pause:focus-visible { outline: 2px solid #a4561f; outline-offset: 2px; }
+/* Phones: how to steer, the hop button, and a mark under the steering thumb. */
+#start[hidden], #hop[hidden], #thumb[hidden] { display: none; }
+#start { position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: min(320px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 20px; display: grid; gap: 10px; text-align: center; background: #f7f0e6; color: #2b2320; border-radius: 6px; font-size: 15px; }
+#start strong { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+#start button { min-height: 56px; border: 0; border-radius: 4px; font: inherit; font-size: 18px; background: #e6d8c5; color: inherit; touch-action: manipulation; }
+#start button:first-of-type { background: #2b2320; color: #f7f0e6; }
+#start button:disabled { opacity: 0.6; }
+#start span { margin-top: 4px; color: #5c4c43; }
+#hop { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); width: 88px; height: 88px; border: 0; border-radius: 50%; background: #f7f0e6b8; color: #2b2320; font: inherit; font-size: 19px; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#hop:active { background: #f7f0e6; scale: 0.94; }
+#thumb { position: fixed; left: 0; top: 0; width: 164px; height: 52px; border-radius: 26px; background: #f7f0e655; pointer-events: none; }
+#thumb i { position: absolute; left: 56px; top: 0; width: 52px; height: 52px; border-radius: 50%; background: #f7f0e6b8; }

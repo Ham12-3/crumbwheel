@@ -137,15 +137,83 @@ await Promise.all([
   withChrome(async (p) => {
     await p.open('/?track=m1&touch', 844, 390, true);
     const touch = (type: string, points: { x: number; y: number; id: number }[]): Promise<unknown> => p.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const press = async (name: string): Promise<void> => {
+      const at = await p.js<{ x: number; y: number } | null>(`(() => { const b = [...document.querySelectorAll('button')].find((q) => q.textContent === ${JSON.stringify(name)} && q.offsetParent !== null || q.id === ${JSON.stringify(name)} && !q.hidden); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      if (!at) throw new Error(`no button called ${name}`);
+      await touch('touchStart', [{ ...at, id: 5 }]);
+      await touch('touchEnd', []);
+    };
+    const tiltTo = (beta: number, gamma: number): Promise<unknown> => p.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta, gamma });
+    /** Upright again, so each check starts clean. */
+    const upright = async (): Promise<void> => { await p.js('crumbwheel.run.respawn()'); await wait(350); };
+    const s0 = await rider(p, 's');
+    await wait(300);
+    check('phone: the ride waits until you choose how to steer', (await rider(p, 's')) === s0 && !(await p.js<boolean>('document.querySelector("#start").hidden')), s0);
+    await press('Slide a thumb');
+    await wait(200);
     await touch('touchStart', [{ x: 150, y: 250, id: 1 }]);
     await touch('touchMove', [{ x: 200, y: 250, id: 1 }]);
     await wait(250);
     const lean = await rider(p, 'phi');
-    check('touch: dragging the left thumb leans right', lean > 0.08, lean);
+    check('touch: sliding a thumb leans right', lean > 0.08, lean);
     await touch('touchStart', [{ x: 200, y: 250, id: 1 }, { x: 700, y: 200, id: 2 }]);
     await wait(150);
     check('touch: tapping the right side hops while the thumb is down', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
     await touch('touchEnd', []);
+    await upright();
+    await touch('touchStart', [{ x: 640, y: 200, id: 1 }]);
+    await touch('touchMove', [{ x: 590, y: 200, id: 1 }]);
+    await wait(300);
+    const other = await rider(p, 'phi');
+    check('touch: the right thumb steers too, and does not hop', other < -0.05 && !(await rider<boolean>(p, 'hopped')), other);
+    await touch('touchEnd', []);
+    await upright();
+    await touch('touchStart', [{ x: 300, y: 200, id: 1 }]);
+    await touch('touchEnd', []);
+    await wait(120);
+    check('touch: a quick tap hops', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
+    await upright();
+    await press('hop');
+    await wait(120);
+    check('touch: the Hop button hops', await rider<boolean>(p, 'hopped'), await rider(p, 'y'));
+    // Next visit it remembers. Then over to tilt from the pause panel.
+    await p.open('/?track=m1&touch=2', 844, 390, true);
+    await wait(300);
+    check('phone: next time it starts at once', (await rider(p, 's')) > 1.2 && (await p.js<boolean>('document.querySelector("#start").hidden')), await rider(p, 's'));
+    await p.js('localStorage.removeItem("crumbwheel.steer")');
+    await p.open('/?track=m1&touch=3', 390, 844, true);
+    await press('Tilt the phone');
+    await wait(1500);
+    check('tilt: a phone with no tilt says so and offers the thumb', /isn’t sharing/.test(await p.js<string>('document.querySelector("#start").textContent')), 'offered');
+    await tiltTo(45, 0);
+    await press('Try tilt again');
+    await wait(500);
+    check('tilt: riding, and the Hop button makes way', (await p.js<boolean>('document.querySelector("#start").hidden && document.querySelector("#hop").hidden')) && (await rider(p, 's')) > 1, await rider(p, 's'));
+    await tiltTo(45, 14);
+    await wait(300);
+    const right = await rider(p, 'phi');
+    check('tilt: right edge down leans right', right > 0.05, right);
+    await tiltTo(45, 0);
+    await upright();
+    await tiltTo(45, -14);
+    await wait(300);
+    const left = await rider(p, 'phi');
+    check('tilt: left edge down leans left', left < -0.05, left);
+    await tiltTo(45, 0);
+    await wait(200);
+    const level = await p.js<number>('crumbwheel.input.tilt.lean');
+    check('tilt: level again steers straight, from a single reading', Math.abs(level) < 0.01, level);
+    await upright();
+    await touch('touchStart', [{ x: 200, y: 400, id: 1 }]);
+    let hopped = false;
+    for (let i = 0; i < 30 && !hopped; i++) {
+      await wait(20);
+      hopped = await rider<boolean>(p, 'hopped');
+    }
+    check('tilt: any touch hops', hopped, await rider(p, 'y'));
+    await touch('touchEnd', []);
+    await p.send('DeviceOrientation.clearDeviceOrientationOverride');
+    await p.js('localStorage.removeItem("crumbwheel.steer")');
 
     await p.open('/?track=m1&pad', 1280, 720);
     await p.js('window.pad = { connected: true, axes: [-0.8, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]');

@@ -1,14 +1,22 @@
-/** Keyboard, gamepad and touch, all turned into the same RiderInput the bot uses. */
+/** Keyboard, gamepad, touch and tilt, all turned into the same RiderInput the bot uses. */
 import { clamp } from '../sim/math.ts';
 import type { RiderInput } from '../sim/rider.ts';
+import { Tilt } from './tilt.ts';
 
-const DRAG_FULL = 64;
+/** How far a thumb slides for full lean, in CSS pixels, and how far it can wander and still count as a tap. */
+const DRAG_FULL = 56;
+const WANDER = 9;
+const TAP_MS = 260;
+
+export interface Thumb { id: number; x: number; y: number; from: [number, number]; at: number; slid: boolean; lean: number }
 
 export class Input {
   private keys = new Set<string>();
   private hopQueued = false;
   private retryQueued = false;
-  private stick: { id: number; x: number; lean: number } | null = null;
+  /** The thumb that steers, wherever it came down. */
+  thumb: Thumb | null = null;
+  readonly tilt = new Tilt();
   private padHop = false;
   private padRetry = false;
   private padPause = false;
@@ -30,17 +38,30 @@ export class Input {
       (document.activeElement as HTMLElement | null)?.blur();
       if (e.pointerType === 'mouse') return;
       surface.setPointerCapture(e.pointerId);
-      if (e.clientX < innerWidth / 2) this.stick ??= { id: e.pointerId, x: e.clientX, lean: 0 };
-      else this.hopQueued = true;
+      // Tilting, or with a thumb already steering, a touch can only mean hop, so it hops at once.
+      if (this.tilt.lean !== null || this.thumb) this.hopQueued = true;
+      else this.thumb = { id: e.pointerId, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY], at: e.timeStamp, slid: false, lean: 0 };
     });
     surface.addEventListener('pointermove', (e) => {
-      if (this.stick?.id === e.pointerId) this.stick.lean = clamp((e.clientX - this.stick.x) / DRAG_FULL, -1, 1);
+      const t = this.thumb;
+      if (t?.id !== e.pointerId) return;
+      if (!t.slid) {
+        if (Math.hypot(e.clientX - t.from[0], e.clientY - t.from[1]) < WANDER) return;
+        t.slid = true;
+      }
+      // The middle follows a thumb that goes too far, so sliding back always answers at once.
+      const off = e.clientX - t.x;
+      if (Math.abs(off) > DRAG_FULL) t.x = e.clientX - Math.sign(off) * DRAG_FULL;
+      t.lean = clamp((e.clientX - t.x) / DRAG_FULL, -1, 1);
     });
-    const release = (e: PointerEvent): void => {
-      if (this.stick?.id === e.pointerId) this.stick = null;
-    };
-    surface.addEventListener('pointerup', release);
-    surface.addEventListener('pointercancel', release);
+    surface.addEventListener('pointerup', (e) => {
+      if (this.thumb?.id !== e.pointerId) return;
+      if (!this.thumb.slid && e.timeStamp - this.thumb.at < TAP_MS) this.hopQueued = true;
+      this.thumb = null;
+    });
+    surface.addEventListener('pointercancel', (e) => {
+      if (this.thumb?.id === e.pointerId) this.thumb = null;
+    });
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -49,7 +70,9 @@ export class Input {
     const down = (...codes: string[]): number => (codes.some((c) => this.keys.has(c)) ? 1 : 0);
     let lean = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
     let throttle = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown');
-    if (this.stick) lean = this.stick.lean;
+    this.tilt.ease(performance.now());
+    if (this.tilt.lean) lean = this.tilt.lean;
+    if (this.thumb?.slid) lean = this.thumb.lean;
     const pad = navigator.getGamepads?.().find((p) => p?.connected);
     if (pad) {
       const x = pad.axes[0] ?? 0;
@@ -67,6 +90,11 @@ export class Input {
       this.padRetry = retry;
     }
     return { lean: clamp(lean, -1, 1), throttle: clamp(throttle, -1, 1), hop: this.hopQueued };
+  }
+
+  /** The button on the screen. */
+  hop(): void {
+    this.hopQueued = true;
   }
 
   hopUsed(): void {

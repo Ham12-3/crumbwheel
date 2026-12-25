@@ -1,4 +1,4 @@
-/** Christmas on level 1: what the decorations are made of, where they hang, and the snow. Leave it all off with ?plain */
+/** Christmas on all three levels: what the decorations are made of, where they hang, and the snow. Leave it all off with ?plain */
 import * as THREE from 'three/webgpu';
 import { makeRng } from '../../sim/math.ts';
 import type { Track } from '../../sim/track.ts';
@@ -120,15 +120,21 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
   };
 
   // --- Lights on candy canes, down both sides of the road. None across a gap, where they would hide the hop.
+  // None on planks that break, in a spoon's way, or where the gull comes down: there the road's edges must stay easy to read.
   const swags: THREE.Matrix4[] = [];
   const ends: THREE.Matrix4[] = [];
   const runs: [number, number][] = [];
+  const bare: [number, number][] = [
+    ...track.gaps.map((g): [number, number] => [g.from - 1.4, g.to + 1.4]),
+    ...track.planks.map((p): [number, number] => [p.from - 0.6, p.to + 0.6]),
+    ...track.spoons.map((p): [number, number] => [p.s - 1.2, p.s + 1.2]),
+    ...track.gulls.map((g): [number, number] => [g.s + 7, g.s + 19]),
+  ].sort((a, b) => a[0] - b[0]);
   let from = 1.5;
-  for (const g of track.gaps) {
-    runs.push([from, g.from - 1.4]);
-    from = g.to + 1.4;
+  for (const [a, b] of [...bare, [track.finish - 1.2, Infinity] as [number, number]]) {
+    if (a - from > 2.5) runs.push([from, a]);
+    from = Math.max(from, b);
   }
-  runs.push([from, track.finish - 1.2]);
   const flat = new THREE.Vector3(0, 1, 0);
   const edge = (s: number, side: number): THREE.Vector3 => {
     const p = track.point(s, side * (track.at(s).width / 2 - 0.07));
@@ -163,8 +169,18 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
   // --- Chimney stacks: garland along the brick, lights from pot to pot, wreaths, and trees growing out of pots.
   const potsOf = (i: number): Pot[] => {
     const [x, y, z, turn = 0, row = 'A'] = place.stacks[i]!;
-    const flip = Math.abs(turn) > 1 ? -1 : 1;
-    return ROWS[row].map(([along, h, r]) => ({ x, rim: y + 28.82 + h, z: z + flip * along, r }));
+    return ROWS[row].map(([along, h, r]) => ({ x: x + Math.sin(turn) * along, rim: y + 28.82 + h, z: z + Math.cos(turn) * along, r }));
+  };
+  const roadAt = (x: number): number => track.samples.find((q) => q.x > x)?.z ?? 0;
+  /** Which way a stack's long side runs, and which way its decorated side faces: back at you, or across at the road if the road runs along it. */
+  const sideOf = (i: number): { along: THREE.Vector3; out: THREE.Vector3; beside: boolean } => {
+    const [x, , z, turn = 0] = place.stacks[i]!;
+    const beside = Math.abs(Math.sin(turn)) > 0.5;
+    const along = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn));
+    if (!beside && along.z < 0) along.negate();
+    const out = new THREE.Vector3(-along.z, 0, along.x);
+    if (beside && Math.sign(out.z) !== Math.sign(roadAt(x) - z)) out.negate();
+    return { along, out, beside };
   };
   const garlands: THREE.Matrix4[] = [];
   const strands: THREE.Matrix4[] = [];
@@ -174,41 +190,58 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
   const trees: THREE.Matrix4[] = [];
   const dir = new THREE.Vector3();
   const last = place.stacks.length - 1;
+  const xmas = place.xmas ?? { waving: [], climbing: [], stuck: [], trees: [] };
+  const busy = new Set([...xmas.waving, ...xmas.climbing, ...xmas.stuck].map((q) => q[0]));
   place.stacks.forEach(([x, y, z], i) => {
     if (Math.abs(z) > 40) return;
-    const front = x - HALF_THICK;
-    for (let k = 0; k < 5; k++) garlands.push(at(front - 0.85, y + BRICK_TOP - 0.7, z + 17 - k * 6.8, [0, Math.PI / 2, 0], [6.8 / 6.2, 1.25, 1.2]));
-    const row = potsOf(i).sort((a, b) => a.z - b.z);
+    const { along, out, beside } = sideOf(i);
+    const off = (a: number, o: number): [number, number] => [x + along.x * a + out.x * o, z + along.z * a + out.z * o];
+    // A garland's front is -z in its own model, and it runs along +x.
+    const face = Math.atan2(-out.x, -out.z);
+    const way = Math.sign(Math.cos(face) * along.x - Math.sin(face) * along.z);
+    for (let k = 0; k < 5; k++) {
+      const [gx, gz] = off(way * (k * 6.8 - 17), HALF_THICK + 0.85);
+      garlands.push(at(gx, y + BRICK_TOP - 0.7, gz, [0, face, 0], [6.8 / 6.2, 1.25, 1.2]));
+    }
+    const reach = (p: Pot): number => (p.x - x) * along.x + (p.z - z) * along.z;
+    const row = potsOf(i).sort((a, b) => reach(a) - reach(b));
     for (let k = 0; k + 1 < row.length; k++) {
       const [a, b] = [row[k]!, row[k + 1]!];
-      const p = new THREE.Vector3(a.x - a.r, a.rim - 1.6, a.z);
-      dir.set(b.x - b.r, b.rim - 1.6, b.z).sub(p);
+      const p = new THREE.Vector3(a.x + out.x * a.r, a.rim - 1.6, a.z + out.z * a.r);
+      dir.set(b.x + out.x * b.r, b.rim - 1.6, b.z + out.z * b.r).sub(p);
       const long = dir.length();
-      strands.push(at(p.x, p.y, p.z, [-Math.atan2(dir.y, dir.z), 0, 0], [1, 1, long / 6]));
+      strands.push(at(p.x, p.y, p.z, [0, Math.atan2(dir.x, dir.z), 0]).multiply(at(0, 0, 0, [-Math.asin(dir.y / long), 0, 0], [1, 1, long / 6])));
     }
-    // Wreaths hang on the pots beside the road, where you see them coming.
-    const road = track.samples.find((q) => q.x > x - 20)?.z ?? 0;
-    const taken = i === 1 || i === 4 || i === last - 1 ? 1 : 0;
+    // Wreaths hang on the pots beside the road, where you see them coming. On a row along the road they are turned halfway towards you.
+    const hang = (pot: Pot): void => {
+      const to = beside ? new THREE.Vector3(-1, 0, 0).add(out).normalize() : out;
+      wreaths.push(at(pot.x + to.x * (pot.r + 0.25), pot.rim - 6.2, pot.z + to.z * (pot.r + 0.25), [0, Math.atan2(-to.z, to.x), 0], 0.82));
+    };
+    const road = roadAt(x - 20);
+    const taken = busy.has(i) ? 1 : 0;
     const byRoad = [...row].sort((a, b) => Math.abs(a.z - road) - Math.abs(b.z - road));
-    for (const pot of [byRoad[taken + 1]!, ...(i === last ? [byRoad[2]!] : [])]) wreaths.push(at(pot.x - pot.r - 0.25, pot.rim - 6.2, pot.z, [0, Math.PI, 0], 0.82));
+    if (beside) [row[0]!, row[2]!].forEach(hang);
+    else for (const pot of [byRoad[taken + 1]!, ...(i === last ? [byRoad[2]!] : [])]) hang(pot);
     for (let k = 0; k < 4; k++) {
       const size = span(1.5, 2.6);
-      (rng() < 0.65 ? gifts : baubles).push(at(x - 3.7, y + BRICK_TOP + 0.45, z + span(-14, 14), [0, span(0, 6), span(-0.05, 0.05)], size * (rng() < 0.5 ? 1 : 0.7)));
+      const list = rng() < 0.65 ? gifts : baubles;
+      const [gx, gz] = off(span(-14, 14), 3.7);
+      list.push(at(gx, y + BRICK_TOP + 0.45, gz, [0, span(0, 6), span(-0.05, 0.05)], size * (rng() < 0.5 ? 1 : 0.7)));
     }
   });
   const treeIn = (stack: number, pot: number, size: number): void => {
     const p = potsOf(stack)[pot];
     if (p) trees.push(at(p.x, p.rim - 0.9, p.z, [0, span(0, 6), 0], size));
   };
-  treeIn(0, 0, 0.72);
-  treeIn(3, 2, 0.95);
-  treeIn(5, 1, 0.8);
-  treeIn(last - 1, 2, 0.8);
+  for (const t of xmas.trees) treeIn(...t);
 
   // --- Presents and baubles somebody left along the ridge, wherever the road swings clear of it.
+  const allPots = place.stacks.flatMap((_, i) => potsOf(i));
   for (const house of place.houses) for (let x = Math.max(34, house.from + 5); x < house.to - 5; x += span(6.5, 11)) {
     const road = track.samples.reduce((d, q) => (Math.abs(q.x - x) < 5 ? Math.min(d, Math.abs(q.z)) : d), 99);
     if (road < 5.2 || place.parapets.some((w) => Math.abs(w.x - x) < 6)) continue;
+    // Some pots come up through the ridge itself.
+    if (allPots.some((p) => Math.abs(p.x - x) < 8 && Math.abs(p.z) < p.r + 1.5)) continue;
     const top = house.ridge + 0.36;
     if (trees.length < 9 && rng() < 0.22) {
       trees.push(at(x, top - 0.6, 0, [0, span(0, 6), 0], span(0.55, 0.75)));
@@ -244,9 +277,6 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
   }));
 
   // --- Father Christmas: waving from a ledge, climbing into a chimney, stuck in another, and waiting at the finish.
-  const ledge = place.stacks[1]!;
-  const step = ledge[1] + BRICK_TOP + 0.4;
-  const chimney = potsOf(last - 1)[0]!;
   // These move, so each is a mesh of its own: the swing is worked out in the model's own space.
   const figures: { at: THREE.Vector3; sets: THREE.Mesh[] }[] = [];
   const alive = (name: 'santa' | 'legs', m: THREE.Matrix4): void => {
@@ -259,8 +289,16 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
     group.add(...sets);
     figures.push({ at: new THREE.Vector3().setFromMatrixPosition(m), sets });
   };
-  alive('santa', at(ledge[0] - 4.3, step, ledge[2] - 10, [0, Math.PI - 0.32, 0], 1.0));
-  alive('santa', at(chimney.x + 0.7, chimney.rim - 2.9, chimney.z, [0, Math.PI - 0.1, 0], 1.3));
+  for (const [i, along, turn] of xmas.waving) {
+    const [x, y, z] = place.stacks[i]!;
+    const step = y + BRICK_TOP + 0.4;
+    alive('santa', at(x - 4.3, step, z + along, [0, turn, 0], 1.0));
+    put('sack', [at(x - 3.9, step, z + along * 1.5, [0, 0.6, 0], 0.9)], 110);
+  }
+  for (const [i, pot] of xmas.climbing) {
+    const p = potsOf(i)[pot]!;
+    alive('santa', at(p.x + 0.7, p.rim - 2.9, p.z, [0, Math.PI - 0.1, 0], 1.3));
+  }
   const end = track.length - 0.75;
   const spot = (s: number, e: number, turn: number, size: number, up = 0): THREE.Matrix4 => {
     const q = track.at(s);
@@ -268,10 +306,11 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
     return at(p.x, p.y + up, p.z, [0, turn - q.heading, 0], size);
   };
   alive('santa', spot(end, -0.15, Math.PI, 0.44));
-  const upside = potsOf(4).sort((a, b) => a.z - b.z)[0]!;
-  alive('legs', at(upside.x, upside.rim, upside.z, [0, Math.PI, 0], 1.1));
+  for (const [i, pot] of xmas.stuck) {
+    const p = potsOf(i)[pot]!;
+    alive('legs', at(p.x, p.rim, p.z, [0, Math.PI, 0], 1.1));
+  }
   put('sack', [spot(end + 0.1, 1.35, 1.2, 0.36)], 90);
-  put('sack', [at(ledge[0] - 3.9, step, ledge[2] - 15, [0, 0.6, 0], 0.9)], 110);
   gifts.push(spot(end - 0.9, 1.75, 0.3, 0.72), spot(end - 0.75, 1.05, 0.9, 0.5), spot(end - 0.5, -1.55, 0.5, 0.8), spot(end - 1.2, -1.75, 1.1, 0.5), spot(end - 0.5, -1.55, 0.2, 0.45, 0.62));
   baubles.push(spot(end - 1.5, 1.8, 0, 0.2), spot(end - 1.75, -1.75, 1, 0.24));
   for (const side of [-1, 1]) trees.push(spot(track.finish + 7.5, side * 2.1, side, 0.17));
@@ -306,8 +345,8 @@ export function decorate(track: Track, place: Place, assets: Assets, named: Reco
   };
 }
 
-/** Falling snow: a box of flakes that wraps round the camera, so it never runs out and costs one draw. */
-export function makeSnowfall(maps: Textures, count: number): THREE.Mesh {
+/** Falling snow: a box of flakes that wraps round the camera, so it never runs out and costs one draw. `carried` is how far gusts have blown it. */
+export function makeSnowfall(maps: Textures, count: number, carried: Node = float(0)): THREE.Mesh {
   const { instanceIndex, vec4, mod, cameraPosition, cameraViewMatrix, cameraProjectionMatrix } = T;
   const quad = new THREE.PlaneGeometry(1, 1);
   const g = new THREE.InstancedBufferGeometry();
@@ -318,7 +357,7 @@ export function makeSnowfall(maps: Textures, count: number): THREE.Mesh {
   const seed = vec3(hash(id), hash(id.add(5000)), hash(id.add(10000)));
   const box = vec3(34, 18, 34);
   const own = hash(id.add(15000));
-  const drift = vec3(time.mul(0.55).add(sin(time.mul(0.8).add(seed.x.mul(40))).mul(0.45)), time.mul(own.mul(-0.7).sub(0.9)), time.mul(0.3).add(sin(time.mul(0.9).add(seed.z.mul(40))).mul(0.45)));
+  const drift = vec3(time.mul(0.55).add(sin(time.mul(0.8).add(seed.x.mul(40))).mul(0.45)), time.mul(own.mul(-0.7).sub(0.9)), time.mul(0.3).add(sin(time.mul(0.9).add(seed.z.mul(40))).mul(0.45)).add(carried.mul(own.mul(0.5).add(0.75))));
   const spot = mod(seed.mul(box).add(drift).sub(cameraPosition), box).sub(box.mul(0.5)).add(cameraPosition);
   const view = cameraViewMatrix.mul(vec4(spot, 1));
   const away = view.z.negate();

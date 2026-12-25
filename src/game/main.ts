@@ -45,8 +45,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.info.autoReset = false;
 await renderer.init();
 
-/** Level 1 is dressed for Christmas. ?plain shows it without. */
-const festive = trackId === 'sill' && !query.has('plain');
+/** All three levels are dressed for Christmas. ?plain shows them without. */
+const festive = (LEVELS as readonly string[]).includes(trackId) && !query.has('plain');
 const quality = pickQuality(query.get('quality'));
 /** Whether anything here moves or breaks. */
 const danger = trackId in places && track.planks.length + track.spoons.length + track.gulls.length + track.winds.length > 0;
@@ -220,7 +220,7 @@ const levels = LEVELS.map((id) => {
   q.set('track', id);
   return { name: TRACKS[id]().name, href: `?${q}`, here: id === trackId };
 });
-const hud = new Hud({ run, sound, festive, levels, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion });
+const hud = new Hud({ run, sound, festive, levels, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion, input });
 
 let previous = 0;
 let debt = 0;
@@ -235,7 +235,8 @@ function frame(now: number): void {
   const keys = input.read();
   if (input.takePause()) hud.pause(!hud.paused);
   const retry = input.takeRetry();
-  if (hud.paused) {
+  const still = hud.paused || hud.waiting;
+  if (still) {
     input.hopUsed();
     keys.hop = false;
   } else if (run.phase === 'finished') {
@@ -244,7 +245,7 @@ function frame(now: number): void {
     input.hopUsed();
     keys.hop = false;
   } else if (retry) run.respawn();
-  if (!hud.paused) debt += dt;
+  if (!still) debt += dt;
   while (debt >= DT) {
     tick(bot ? bot.next(run) : keys);
     if (keys.hop) {
@@ -253,7 +254,7 @@ function frame(now: number): void {
     }
     debt -= DT;
   }
-  present(debt / DT, hud.paused ? 0 : dt);
+  present(debt / DT, still ? 0 : dt);
   sound.follow(run);
   draw();
   if (!query.has('fixed') && auto.frame(elapsed)) resize();
@@ -312,12 +313,13 @@ if (shot && SCENES[shot]) {
   view.cut(pose, track);
   present(1, 0);
   await warmUp();
+  if (!bot) void hud.welcome();
   renderer.setAnimationLoop(frame);
 }
 document.documentElement.dataset.ready = 'yes';
 Object.assign(window, {
   crumbwheel: {
-    ...stageKit, namedMats: looks.named, tuning, view, hud, sound, frames, cost, stats, renderer, scene, auto, quality,
+    ...stageKit, namedMats: looks.named, tuning, view, hud, input, sound, frames, cost, stats, renderer, scene, auto, quality,
     setBot: (seed: number | null) => (bot = seed === null ? null : new Bot(seed)),
   },
 });
