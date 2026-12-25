@@ -100,7 +100,8 @@ const PAGE = String.raw`async (shot, bar, link, stills, marks, W) => {
   const paint = (t) => {
     g.drawImage(c.renderer.domElement, 0, 0, W, 1080);
     const leave = 1 - soft((t - seconds + 0.3) / 0.3);
-    if (shot.title === 'open') { greeting(300, 116, soft((t - 0.5) / 0.6)); card('from Crumbwheel', 384, 38, soft((t - 1.3) / 0.5)); }
+    // Wide films go on sites that use the first frame as the preview, so there the greeting is up from the start.
+    if (shot.title === 'open') { greeting(300, 116, W > 1080 ? 1 : soft((t - 0.5) / 0.6)); card('from Crumbwheel', 384, 38, W > 1080 ? 1 : soft((t - 1.3) / 0.5)); }
     if (shot.title === 'end') { greeting(206, 116, soft((t - 0.2) / 0.6)); card('Play it in your browser', 840, 38, soft((t - 1.2) / 0.5)); card(link, 946, 74, soft((t - 1.7) / 0.5)); }
     if (shot.caption) card(shot.caption, 968, shot.caption.length > 34 ? 42 : 52, soft((t - 0.25) / 0.35) * leave);
     if (shot.phone) {
@@ -113,7 +114,7 @@ const PAGE = String.raw`async (shot, bar, link, stills, marks, W) => {
       for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * 62, -26); g.lineTo(d * 92, 0); g.lineTo(d * 62, 26); g.stroke(); }
       g.restore();
     }
-    const dark = shot.title === 'open' ? 1 - soft(t / 0.5) : shot.title === 'end' ? soft((t - seconds + 0.7) / 0.7) : 0;
+    const dark = shot.title === 'open' ? (W > 1080 ? 0 : 1 - soft(t / 0.5)) : shot.title === 'end' ? soft((t - seconds + 0.7) / 0.7) : 0;
     if (dark) { g.globalAlpha = dark; g.fillStyle = shot.title === 'open' ? CREAM : '#17110e'; g.fillRect(0, 0, W, 1080); g.globalAlpha = 1; }
   };
   const film = [], pics = [];
