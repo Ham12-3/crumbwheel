@@ -3,6 +3,8 @@ import * as THREE from 'three/webgpu';
 import type { Textures } from './assets.ts';
 import { makeExtras } from './extras.ts';
 import { festiveMaterials, snowed } from './festive.ts';
+import { bitten, makeGullShade, perilMaterials, underGull } from './perils.ts';
+import type { Bites, GullShade, WingBend } from './perils.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 
@@ -32,13 +34,17 @@ export interface Materials {
   cocoa: THREE.Material; cream: THREE.Material;
   named: Record<string, THREE.Material>;
   crumbs: THREE.Material; sugar: THREE.Material; dew: THREE.Material;
+  /** Only on levels with things that move and break. */
+  bites?: Bites; bend?: WingBend; shade?: GullShade;
+  /** What the ridden biscuit wears, if it can be bitten. */
+  ridden?: { cocoa: THREE.Material; cream: THREE.Material };
 }
 
 /** A lantern gets its own set, so it can glow and fade by itself. */
 export interface LanternLook { materials: Record<string, THREE.Material>; lit: Node; fade: Node }
 
 /** `festive` lays snow on the roofs and adds what the Christmas decorations are made of. */
-export function makeMaterials(maps: Textures, festive = false): Materials {
+export function makeMaterials(maps: Textures, festive = false, perils = false): Materials {
   const tint = attribute('color', 'vec3');
   /** `snow` is how easily snow settles on it, if there is any. */
   const std = (set: { color: Node; roughness: Node; normal?: Node; metal?: Node; ao?: Node; snow?: number }): THREE.MeshStandardNodeMaterial => {
@@ -84,7 +90,9 @@ export function makeMaterials(maps: Textures, festive = false): Materials {
   const dust = festive ? max(icing, snowed(maps, 0.42).cover.mul(smoothstep(0.25, 0.7, tint.y))) : icing;
   const butter = smoothstep(0.52, 0.74, map('fog', wst.mul(0.09).add(0.21)).g).mul(smoothstep(0.3, 0.9, height));
   const waffle = new THREE.MeshSSSNodeMaterial();
-  waffle.colorNode = mix(waffleColor, vec3(0.9, 0.87, 0.82), dust.mul(0.8));
+  const shade = perils ? makeGullShade() : undefined;
+  const top = mix(waffleColor, vec3(0.9, 0.87, 0.82), dust.mul(0.8));
+  waffle.colorNode = shade ? top.mul(underGull(shade, positionWorld.xz)) : top;
   waffle.roughnessNode = clamp(mix(float(0.52), float(0.24), butter).add(dust.mul(0.3)).add(crustFine.r.mul(0.12)), 0.2, 1);
   waffle.normalNode = relief(map('crust_n', wst.mul(0.62)).xyz.mul(0.6).add(map('crust_n', wst.mul(2.3).add(0.37)).xyz.mul(0.4)), wst, float(0.62));
   waffle.aoNode = mix(0.42, 1, smoothstep(0, 0.85, height)).mul(mix(0.7, 1, crust.g));
@@ -242,9 +250,16 @@ export function makeMaterials(maps: Textures, festive = false): Materials {
   });
   void pow; void sin; void time;
 
+  const extra = perils ? perilMaterials(maps) : null;
+  if (extra && shade) {
+    const wafer = extra.named.wafer as THREE.MeshStandardNodeMaterial;
+    wafer.colorNode = (wafer.colorNode as Node).mul(underGull(shade, positionWorld.xz));
+  }
+  const chewed = perils ? bitten(maps, { cocoa, cream }) : null;
   return {
     waffle, cocoa, cream, crumbs, sugar, dew,
-    named: { ...makeExtras(maps, festive), ...(festive ? festiveMaterials(maps) : {}), slate, brick, mortar, pot, ridge, wall, farslate, stone: plain, white, pane, metal, soot: sootMat, wood, twine, crumbs, feather: featherMat, quill, ticket, moss: mossMat, cocoa, cream },
+    ...(extra && chewed && shade ? { bend: extra.bend, shade, bites: chewed.bites, ridden: { cocoa: chewed.cocoa, cream: chewed.cream } } : {}),
+    named: { ...extra?.named, ...makeExtras(maps, festive), ...(festive ? festiveMaterials(maps) : {}), slate, brick, mortar, pot, ridge, wall, farslate, stone: plain, white, pane, metal, soot: sootMat, wood, twine, crumbs, feather: featherMat, quill, ticket, moss: mossMat, cocoa, cream },
   };
 }
 

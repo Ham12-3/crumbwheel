@@ -30,6 +30,25 @@ function portrait(k: StageKit, from: [number, number, number], to: [number, numb
   cam.updateProjectionMatrix();
 }
 
+/** Ride until the gull has been on its way for `t` seconds. */
+function gullAt(k: StageKit, i: number, t: number): void {
+  k.stage(k.track.gulls[i]!.s - 0.2);
+  k.run.hazards.reset(k.track.gulls[i]!.s - 0.2);
+  for (let n = 0; n < 900 && k.run.hazards.gull.t < t; n++) k.advance(1 / 60);
+}
+/** The first windy stretch, calm or in the middle of a gust. */
+function windAt(k: StageKit, want: number): void {
+  const w = k.track.winds[0]!;
+  const bot = new Bot(3);
+  k.stage(w.from + 3);
+  for (let i = 0; i < 700; i++) {
+    k.tick(bot.next(k.run));
+    k.present(1, 1 / 120);
+    const now = Math.abs(k.perils!.wind.value);
+    if (i > 90 && (want ? now > 0.93 : now < 0.02)) break;
+  }
+}
+
 /** These views belong to the M2 corner, not level 1. */
 export const CORNER_VIEWS = new Set(['corner', 'cornerBend', 'overlook', 'mouseBack', 'mouseSide', 'mouseFront', 'biscuit', 'waffle', 'waffleEdge', 'roofs', 'fog', 'slates', 'lantern', 'furClose', 'potBase', 'mossClose']);
 
@@ -87,6 +106,79 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
   bootsUp: (k) => (k.stage(mark(k, 'gap')), portrait(k, [20, 12, 14], [45, 18, 29], 34)),
   swagClose: (k) => (rideFrom(k, 34, 0.5), portrait(k, [-1.5, 1.7, 0.4], [3.5, 0.7, -2.6], 44)),
   bakery: (k) => (k.stage(8), portrait(k, [-2, 3.4, -1.6], [9, 4.5, 9], 50)),
+  // Levels 2 and 3. `ride` names work on whichever level has the mark.
+  planksAhead: (k) => rideFrom(k, mark(k, 'planks', -9), 0.9),
+  onPlanks: (k) => rideFrom(k, mark(k, 'planks', -1), 1.4),
+  plankSnap: (k) => {
+    k.stage(mark(k, 'planks', 7.5), { v: 0.2 });
+    k.advance(2.05, () => keys({ throttle: -1 }));
+    portrait(k, [-4.2, 3.2, 1.5], [0.6, 0.2, 0], 50);
+  },
+  plankFell: (k) => {
+    k.stage(mark(k, 'planks', 1.5), { v: 3 });
+    k.advance(2.55);
+    portrait(k, [-9.5, 3.4, 3.4], [-6, -0.8, 0], 52);
+  },
+  waferSide: (k) => {
+    k.stage(mark(k, 'planks', -4));
+    portrait(k, [3, 0.7, 4.2], [4.6, -0.2, 1.6], 40);
+  },
+  plankGone: (k) => {
+    k.stage(mark(k, 'planks', 1));
+    k.advance(0.05);
+    k.run.hazards.touched[1] = k.run.hazards.clock - 2.5;
+    k.run.hazards.touched[2] = k.run.hazards.clock - 2.3;
+    k.advance(0.05);
+    portrait(k, [-2, 4.2, 4.5], [5, -0.6, 0], 50);
+  },
+  spoonAhead: (k) => rideFrom(k, mark(k, 'spoon', -5), 1),
+  spoonClose: (k) => (k.stage(mark(k, 'spoon', 1)), k.advance(0.3), portrait(k, [-1.2, 1.7, 2.6], [3.2, 1.9, 0], 48)),
+  twoSpoons: (k) => rideFrom(k, mark(k, 'twoSpoons', -6), 0.9),
+  yardAhead: (k) => rideFrom(k, mark(k, 'line', -9), 1),
+  yard: (k) => rideFrom(k, mark(k, 'line', 2), 1),
+  yardDown: (k) => (k.stage(mark(k, 'line', 4)), k.advance(0.2), portrait(k, [-7, 7, 1.5], [14, -6, -1], 60)),
+  lastRun: (k) => rideFrom(k, mark(k, 'lastSpoons', -7), 1),
+  gullShadow: (k) => gullAt(k, 0, 0.55),
+  shadowClose: (k) => (gullAt(k, 0, 0.75), portrait(k, [-4, 9, 3], [10, 0, 0], 50)),
+  gullCall: (k) => gullAt(k, 0, 1.1),
+  gullComing: (k) => gullAt(k, 0, 2.05),
+  gullStrike: (k) => gullAt(k, 0, 2.58),
+  gull030: (k) => gullAt(k, 0, 0.3),
+  gull060: (k) => gullAt(k, 0, 0.6),
+  gull085: (k) => gullAt(k, 0, 0.85),
+  gull120: (k) => gullAt(k, 0, 1.2),
+  gull160: (k) => gullAt(k, 0, 1.6),
+  gull200: (k) => gullAt(k, 0, 2.0),
+  gull235: (k) => gullAt(k, 0, 2.35),
+  gull275: (k) => gullAt(k, 0, 2.75),
+  gullTwo: (k) => gullAt(k, 2, 2.4),
+  gullAway: (k) => gullAt(k, 0, 3.1),
+  gullClose: (k) => {
+    gullAt(k, 0, 2.55);
+    portrait(k, [-1.5, 2.4, 7], [2.2, 1.9, -2.5], 60);
+  },
+  gullSide: (k) => {
+    gullAt(k, 0, 1.55);
+    const g = k.perils!.group.children.find((o) => o.name === 'gull')!;
+    const cam = k.view.camera;
+    cam.position.copy(g.position).add({ x: -10, y: 4, z: 15 } as never);
+    cam.lookAt(g.position);
+    cam.fov = 50;
+    cam.updateProjectionMatrix();
+  },
+  bitten: (k) => {
+    k.stage(mark(k, 'gull', 9));
+    k.run.hazards.reset(k.run.rider.s + 5);
+    k.advance(0.05);
+    k.run.rider.bites = [{ at: k.run.rider.wheelAngle + 4.4, half: k.rad(26) }];
+    k.advance(0.05);
+    portrait(k, [0.5, 0.75, 1.7], [0, 0.5, 0], 38);
+  },
+  freshBiscuit: (k) => (k.stage(k.track.lanterns[2]! - 5), k.advance(0.1), portrait(k, [1.8, 1.4, 0.4], [5.2, 0.4, 1.7], 40)),
+  calm: (k) => windAt(k, 0),
+  gust: (k) => windAt(k, 1),
+  windRow: (k) => rideFrom(k, mark(k, 'row', -8), 1),
+  onRow: (k) => rideFrom(k, mark(k, 'row', 4), 1.2),
   // The grey M1 track.
   start: (k) => rideFrom(k, 3, 0.6),
   bend: (k) => rideFrom(k, mark(k, 'sBend', -6), 2.4),

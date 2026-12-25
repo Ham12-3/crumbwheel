@@ -164,7 +164,7 @@ export function makeMouseArt(assets: Assets, look: Materials, q: Quality): Mouse
 
   const biscuit = new THREE.Group();
   for (const p of assets.props.biscuit!) {
-    const m = new THREE.Mesh(p.geometry, look.named[p.material]!);
+    const m = new THREE.Mesh(p.geometry, look.ridden?.[p.material as 'cocoa' | 'cream'] ?? look.named[p.material]!);
     m.castShadow = m.receiveShadow = true;
     biscuit.add(m);
   }

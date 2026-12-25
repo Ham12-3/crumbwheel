@@ -1,5 +1,6 @@
 /** Turns a ride into sound. Works the same live and when a ride is rendered to a file for checking. */
 import { FOOT_SWEEP, STANCE } from '../sim/gait.ts';
+import { spoonAt, windNear } from '../sim/hazards.ts';
 import { clamp, lerp, makeRng, smoothstep } from '../sim/math.ts';
 import type { Run } from '../sim/run.ts';
 import { tuning } from '../sim/tuning.ts';
@@ -32,7 +33,9 @@ export class Player {
   private nextCrumb = 0;
   private nextSqueak = 0;
   private city = { bell: 9, train: 34, song: 4, chirp: 7, coo: 15 };
-  private seen = { spawns: 0, landings: 0, falls: 0, sugar: 0, lantern: -1, hopped: false, finished: false };
+  private seen = { spawns: 0, landings: 0, falls: 0, sugar: 0, lantern: -1, hopped: false, finished: false, thumps: 0, visits: 0, snapped: 0, gull: 0, hit: false, clock: 0 };
+  private cracked: number[] = [];
+  private nextFlap = 0;
   private streak = 0;
   private lastSugar = -9;
 
@@ -68,7 +71,7 @@ export class Player {
   private start(run: Run, now: number): void {
     this.started = true;
     this.nextBar = now + 1.2;
-    this.seen = { ...this.seen, spawns: run.spawns, landings: run.rider.landings, falls: run.falls.length, sugar: run.crystals.size, lantern: run.lantern };
+    this.seen = { ...this.seen, spawns: run.spawns, landings: run.rider.landings, falls: run.falls.length, sugar: run.crystals.size, lantern: run.lantern, thumps: run.rider.thumps, visits: run.hazards.gull.visits, clock: run.hazards.clock };
     for (const k of Object.keys(this.city) as (keyof typeof this.city)[]) this.city[k] += now;
     // The echo goes to the world bus: it belongs to the street, not to the mouse.
     this.echo.connect(this.buses.world);
@@ -141,6 +144,7 @@ export class Player {
     if (!this.started) this.start(run, now);
     this.roll(run, now);
     this.moments(run, now);
+    this.perils(run, now);
     this.outside(run, now);
     this.music(run, now);
   }
@@ -172,6 +176,10 @@ export class Player {
     if (surface === 'waffle' && tap > this.nextTap && until < AHEAD) {
       this.nextTap = tap;
       this.play(this.take('tap'), now + until, (0.045 + 0.1 * pace) * this.span(0.5, 1.1), { rate: this.span(0.92, 1.1) * (0.94 + 0.16 * pace), pan: r.e * 0.06 });
+    }
+    if (surface === 'wafer' && tap > this.nextTap && until < AHEAD) {
+      this.nextTap = tap;
+      for (const late of [0, 0.5]) this.play(this.take('wafer'), now + until + (late * pitch) / r.v, (0.05 + 0.09 * pace) * this.span(0.5, 1.1), { rate: this.span(0.9, 1.12), pan: r.e * 0.06 });
     }
     // A foot comes down twice in every stride. The stride is measured on the biscuit, so it always fits the picture.
     const half = FOOT_SWEEP / STANCE;
@@ -241,6 +249,69 @@ export class Player {
     }
   }
 
+  /** Whatever can push, bite or break is heard before it is felt. */
+  private perils(run: Run, now: number): void {
+    const s = this.seen;
+    const r = run.rider;
+    const h = run.hazards;
+    const { track } = run;
+    if (r.thumps < s.thumps) s.thumps = r.thumps;
+    if (r.thumps > s.thumps) {
+      s.thumps = r.thumps;
+      this.play(this.take('thump'), now, clamp(0.16 + r.thump * 0.075, 0.16, 0.5), { rate: this.span(0.96, 1.05), echo: 0.03 });
+    }
+    // --- The gull: two wingbeats and a call from its side, then the rush of the swoop.
+    const g = h.gull;
+    const G = tuning.hazard.gull;
+    const pan = clamp(g.side * (g.t < G.strike ? 0.85 - 0.3 * g.t : -0.7), -1, 1);
+    if (g.visits !== s.visits) {
+      s.visits = g.visits;
+      s.gull = 0;
+      this.nextFlap = now;
+    }
+    if (g.phase !== 'away') {
+      const passed = (t: number): boolean => s.gull < t && g.t >= t;
+      if (passed(G.call)) this.play(this.take('gull'), now, 0.42, { rate: this.span(0.96, 1.04), pan, echo: 0.2 });
+      if (passed(G.strike - 0.68)) this.play('swoop', now, 0.42, { pan, echo: 0.05 });
+      const gliding = g.t > 0.95 && g.t < G.strike - 0.35;
+      if (!gliding && now >= this.nextFlap) {
+        const close = g.t < G.strike ? smoothstep(0, G.strike, g.t) : 1 - smoothstep(G.strike, G.strike + G.leave, g.t);
+        this.play(this.take('flap'), now, 0.08 + 0.3 * close, { rate: this.span(0.92, 1.08), pan });
+        this.nextFlap = now + (g.t < G.strike ? 0.56 : 0.42);
+      }
+      if (g.hit && !s.hit) this.play('chomp', now, 0.5, { pan: 0.05, echo: 0.08 });
+      s.gull = g.t;
+    }
+    s.hit = g.phase !== 'away' && g.hit;
+    // --- Wafer: ticks as it takes the weight, more of them as it gives, then the snap.
+    track.planks.forEach((p, i) => {
+      const wear = h.wear(i);
+      const stage = wear <= 0 ? 0 : wear >= 1 ? 9 : 1 + Math.floor(wear * wear * 4);
+      const before = this.cracked[i] ?? 0;
+      if (stage > before) {
+        const near = clamp(1.2 - Math.abs((p.from + p.to) / 2 - r.s) / 16, 0.15, 1);
+        if (stage === 9) this.play(this.take('snap'), now, 0.42 * near, { rate: this.span(0.92, 1.08), echo: 0.1 });
+        else this.play(this.take('crack'), now, (0.08 + 0.07 * stage) * near, { rate: this.span(0.9, 1.15), pan: this.span(-0.3, 0.3), echo: 0.04 });
+      }
+      this.cracked[i] = stage;
+    });
+    // --- Spoons: air as they cross the road, a small ring each time they turn.
+    for (const sp of track.spoons) {
+      const near = clamp(1 - (sp.s - r.s) / 18, 0, 1) * smoothstep(-5, 0, sp.s - r.s);
+      if (near <= 0) continue;
+      const [a, b] = [spoonAt(sp, s.clock), spoonAt(sp, h.clock)];
+      if (a.e * b.e < 0) this.play('swish', now, 0.05 + 0.2 * near * near, { rate: this.span(0.94, 1.06), pan: Math.sign(b.v) * -0.3 });
+      if (a.v * b.v < 0) this.play(this.take('ting'), now, 0.02 + 0.075 * near * near, { rate: this.span(0.97, 1.03), pan: clamp(b.e * 0.4, -0.8, 0.8), echo: 0.05 });
+      const body = r.e + tuning.balance.comHeight * Math.sin(r.phi);
+      if (Math.abs(sp.s - r.s) < tuning.hazard.spoon.length && Math.abs(body - b.e) < tuning.hazard.spoon.width && now > this.nextTing) {
+        this.nextTing = now + 0.5;
+        this.play(this.take('ting'), now, 0.26, { rate: 0.9, pan: b.e * 0.2, echo: 0.08 });
+      }
+    }
+    s.clock = h.clock;
+  }
+  private nextTing = 0;
+
   private outside(run: Run, now: number): void {
     const { track, rider } = run;
     const along = clamp(rider.s / track.length, 0, 1);
@@ -251,8 +322,11 @@ export class Player {
     const rush = clamp(rider.v / tuning.speed.top, 0, 1) ** 2;
     const wind = 0.05 + 0.14 * open + 0.12 * gap + 0.1 * rush + (rider.grounded ? 0 : 0.05);
     const tone = 420 + 700 * open + 900 * rush;
-    this.set('windL', wind, now, 0.95 + 0.12 * rush, tone);
-    this.set('windR', wind, now, 1 + 0.12 * rush, tone);
+    // A gust swells on the side it comes from, before it arrives.
+    const gust = windNear(track, rider.s, run.hazards.clock);
+    const side = (from: number): number => Math.max(0, gust * from) * 0.62 + Math.abs(gust) * 0.14;
+    this.set('windL', wind + side(1), now, 0.95 + 0.12 * rush + 0.35 * Math.abs(gust), tone + 1500 * Math.abs(gust));
+    this.set('windR', wind + side(-1), now, 1 + 0.12 * rush + 0.35 * Math.abs(gust), tone + 1500 * Math.abs(gust));
     this.set('city', 0.1, now);
 
     const c = this.city;

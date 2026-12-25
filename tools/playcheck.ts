@@ -104,6 +104,37 @@ await Promise.all([
     errors.push(...p.errors);
   }),
   withChrome(async (p) => {
+    // Levels 2 and 3: getting there, the gull's bite and the fresh biscuit.
+    await p.open('/?track=lines', 1280, 720);
+    await key(p, 'keyDown', 'Escape');
+    await key(p, 'keyUp', 'Escape');
+    await wait(100);
+    const links = await p.js<string[]>('[...document.querySelectorAll("#panel nav a")].map((a) => a.textContent + (a.hasAttribute("aria-current") ? " (here)" : ""))');
+    check('the pause panel lists the levels and marks this one', links.length === 3 && links[1]!.endsWith('(here)'), links.join(', '));
+    await key(p, 'keyDown', 'Escape');
+    await key(p, 'keyUp', 'Escape');
+    await p.js('(() => { const r = crumbwheel.run; r.lantern = r.track.lanterns.at(-1); r.respawn(); crumbwheel.setBot(1); })()');
+    for (let i = 0; i < 400 && (await p.js('crumbwheel.run.phase')) !== 'finished'; i++) await wait(50);
+    await wait(3000);
+    const next = await p.js<string>('document.querySelector("#card a")?.textContent ?? "none"');
+    check('finishing level 2 offers level 3', /Chimney row/.test(next), next);
+    await key(p, 'keyDown', 'Enter');
+    await key(p, 'keyUp', 'Enter');
+    let there = '';
+    for (let i = 0; i < 200 && !there.includes('chimneys'); i++) {
+      await wait(100);
+      there = await p.js<string>('typeof crumbwheel === "undefined" ? "" : location.search').catch(() => '');
+    }
+    check('Enter goes on to level 3', there.includes('track=chimneys'), there);
+    await p.open('/?track=chimneys', 1280, 720);
+    // Ride straight on under the first gull, then reach the next lantern.
+    await p.js('(() => { const c = crumbwheel, r = c.run; c.setBot(1); r.rider.bites.push({ at: 1, half: 0.22 }); })()');
+    const bites = await p.js<number>('crumbwheel.run.rider.bites.length');
+    for (let i = 0; i < 400 && (await p.js<number>('crumbwheel.run.fresh')) < 1; i++) await wait(50);
+    check('a lantern swaps a bitten biscuit for a fresh one', bites === 1 && (await p.js<number>('crumbwheel.run.rider.bites.length')) === 0, await p.js<number>('crumbwheel.run.fresh'));
+    errors.push(...p.errors);
+  }),
+  withChrome(async (p) => {
     await p.open('/?track=m1&touch', 844, 390, true);
     const touch = (type: string, points: { x: number; y: number; id: number }[]): Promise<unknown> => p.send('Input.dispatchTouchEvent', { type, touchPoints: points });
     await touch('touchStart', [{ x: 150, y: 250, id: 1 }]);

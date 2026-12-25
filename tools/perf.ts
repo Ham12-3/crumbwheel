@@ -1,19 +1,21 @@
-/** Frame times while the bot rides. Runs one job at a time so they do not disturb each other. Needs `npm run dev`. */
+/** Frame times while the bot rides. Usage: node tools/perf.ts [part of a job's name] [sill|lines|chimneys]. Runs one job at a time so they do not disturb each other. Needs `npm run dev`. */
 import { cpus } from 'node:os';
 import { wait, withChrome } from './chrome.ts';
 
+const level = process.argv[3] ?? 'sill';
+const title = { sill: 'level 1', lines: 'level 2', chimneys: 'level 3' }[level] ?? level;
 const jobs = [
-  { name: 'High, WebGPU 2560x1440, level 1, start to finish', path: '/?quality=high&fixed&bot=1', size: [2560, 1440], seconds: 0, flags: [] },
-  { name: 'Uncapped High, WebGPU 2560x1440, level 1', path: '/?quality=high&fixed&bot=2', size: [2560, 1440], seconds: 8, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] },
-  { name: 'High, WebGL 2 1920x1080, level 1', path: '/?quality=high&fixed&webgl&bot=1', size: [1920, 1080], seconds: 20, flags: [] },
-  { name: 'Low settings, WebGPU 1920x1080, level 1', path: '/?quality=low&fixed&bot=1', size: [1920, 1080], seconds: 20, flags: [] },
-  { name: 'Falls, High WebGPU 2560x1440, level 1', path: '/?quality=high&fixed', size: [2560, 1440], seconds: 12, flags: [], falls: true },
+  { name: `High, WebGPU 2560x1440, ${title}, start to finish`, path: '/?quality=high&fixed&bot=1', size: [2560, 1440], seconds: 0, flags: [] },
+  { name: `Uncapped High, WebGPU 2560x1440, ${title}`, path: '/?quality=high&fixed&bot=2', size: [2560, 1440], seconds: 8, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] },
+  { name: `High, WebGL 2 1920x1080, ${title}`, path: '/?quality=high&fixed&webgl&bot=1', size: [1920, 1080], seconds: 20, flags: [] },
+  { name: `Low settings, WebGPU 1920x1080, ${title}`, path: '/?quality=low&fixed&bot=1', size: [1920, 1080], seconds: 20, flags: [] },
+  { name: `Falls, High WebGPU 2560x1440, ${title}`, path: '/?quality=high&fixed', size: [2560, 1440], seconds: 12, flags: [], falls: true },
 ] as const;
 console.log(`${cpus()[0]?.model}, headless Chrome with GPU`);
 const pick = process.argv[2];
 for (const j of jobs.filter((q) => !pick || q.name.toLowerCase().includes(pick))) {
   await withChrome(async (page) => {
-    await page.open(j.path, j.size[0], j.size[1]);
+    await page.open(`${j.path}&track=${level}`, j.size[0], j.size[1]);
     // One key press, so the sound is running too, as it is for a player.
     for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, code: 'KeyW', key: 'w' });
     await wait(1500);

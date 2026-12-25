@@ -112,7 +112,7 @@ const sounds: Record<string, () => Wave> = {
 const many = (name: string, count: number, make: (rng: () => number, i: number) => Wave): void => {
   for (let i = 0; i < count; i++) sounds[`${name}${i}`] = () => make(makeRng(name.length * 991 + i * 37 + name.charCodeAt(0)), i);
 };
-export const COUNTS = { tap: 6, step: 6, crumb: 6, land: 3, squeak: 5, fall: 3, song: 5, chirp: 4 } as const;
+export const COUNTS = { tap: 6, step: 6, crumb: 6, land: 3, squeak: 5, fall: 3, song: 5, chirp: 4, wafer: 5, crack: 4, snap: 3, thump: 3, gull: 3, flap: 3, ting: 3 } as const;
 
 // Rolling over a ridge: a soft, bready knock.
 many('tap', COUNTS.tap, (rng) => {
@@ -146,6 +146,70 @@ many('land', COUNTS.land, (rng, i) => {
   mixIn(x, filter(crumble(0.25, (t) => 900 * Math.exp(-t / 0.07) + 1, 80 + i, 700, 3400), 'low', 3600), 0.004, 0.55 + rng() * 0.2);
   return finish(x, 0.8, 0.002, 0.08);
 });
+
+// --- Things that break, bite and swing.
+// Rolling on wafer: lighter and drier than waffle, a tick with no bread under it.
+many('wafer', COUNTS.wafer, (rng) => {
+  const hz = lerp(520, 760, rng());
+  const x = struck(0.06, [[hz, 1, 0.008], [hz * 2.3, 0.5, 0.005], [hz * 4.1, 0.2, 0.003]], 0.0008);
+  mixIn(x, crumble(0.04, () => 500, 700 + hz, 1800, 5200), 0, 0.5);
+  return finish(x, 0.5, 0.0008, 0.02);
+});
+many('crack', COUNTS.crack, (rng, i) => {
+  const x = crumble(0.3, (t) => 1100 * Math.exp(-t / 0.05) + 40 * Math.exp(-t / 0.2) + 1, 720 + i, 900, 5000);
+  mixIn(x, struck(0.05, [[lerp(700, 1100, rng()), 1, 0.006], [lerp(1900, 2600, rng()), 0.7, 0.004]], 0.0004), 0.002, 1.2);
+  return finish(filter(x, 'low', 6500), 0.6, 0.0005, 0.05);
+});
+many('snap', COUNTS.snap, (rng, i) => {
+  const x = crumble(0.8, (t) => 2600 * Math.exp(-t / 0.05) + 160 * Math.exp(-t / 0.25) + 1, 740 + i, 600, 4600);
+  mixIn(x, struck(0.2, [[lerp(210, 270, rng()), 1, 0.035], [lerp(480, 620, rng()), 0.8, 0.018], [1450, 0.6, 0.008]], 0.0006), 0, 1.8);
+  return finish(filter(x, 'low', 5600), 0.8, 0.0006, 0.15);
+});
+// A flat spot slapping down: a dull knock, once a turn.
+many('thump', COUNTS.thump, (rng, i) => {
+  const x = struck(0.2, [[lerp(92, 112, rng()), 1, 0.045], [lerp(180, 215, rng()), 0.5, 0.022], [430, 0.16, 0.01]], 0.0018);
+  mixIn(x, filter(crumble(0.05, () => 700, 760 + i, 700, 2600), 'low', 2600), 0.002, 0.4);
+  return finish(x, 0.8, 0.0015, 0.05);
+});
+sounds.chomp = () => {
+  const x = crumble(0.42, (t) => 2400 * Math.exp(-t / 0.035) + 1500 * Math.exp(-(((t - 0.13) / 0.035) ** 2)) + 60 * Math.exp(-t / 0.2) + 1, 770, 700, 4200);
+  // The two halves of the bill clapping shut.
+  for (const [t, g] of [[0, 1], [0.012, 0.6]] as const) mixIn(x, struck(0.08, [[880, 1, 0.012], [1720, 0.6, 0.008], [310, 0.9, 0.022]], 0.0005), t, 1.4 * g);
+  return finish(filter(x, 'low', 5200), 0.8, 0.0006, 0.08);
+};
+// A herring gull: each cry leaps up, breaks, and falls away hoarse. Three or four, each a little shorter.
+many('gull', COUNTS.gull, (rng, i) => {
+  const x = wave(2.1);
+  const top = lerp(1080, 1240, rng());
+  for (let k = 0, at = 0; k < 3 + (i % 2); k++) {
+    const long = lerp(0.42, 0.3, k / 3) * lerp(0.92, 1.08, rng());
+    const high = top * (1 - k * 0.025);
+    const pitch = (t: number): number => {
+      const u = t / long;
+      return u < 0.22 ? lerp(high * 0.62, high, smoothstep(0, 0.22, u)) : lerp(high, high * 0.66, smoothstep(0.3, 1, u) ** 1.2);
+    };
+    // Hoarseness: the throat flutters quickly, and breath comes through.
+    const cry = voice(long, pitch, (t) => swell(t, 0.025, long * 0.4, long * 0.55) * (0.72 + 0.28 * Math.sin(TAU * 74 * t + k)), [0.75, 0.55], 800 + i * 10 + k);
+    const breath = filter(noise(long, 830 + i * 10 + k), 'band', (t) => pitch(t) * 2.1, 2.2);
+    for (let n = 0; n < cry.length; n++) cry[n] = Math.tanh(cry[n]! * 1.6) + breath[n]! * 0.32 * swell(n / RATE, 0.03, long * 0.4, long * 0.5);
+    mixIn(x, cry, at, 1 - k * 0.12);
+    at += long + lerp(0.05, 0.09, rng());
+  }
+  return finish(filter(filter(x, 'high', 420), 'low', 5200), 0.6, 0.006, 0.08);
+});
+// A big wing pushing down: air, with a little rattle of feathers.
+many('flap', COUNTS.flap, (rng, i) => {
+  const x = filter(noise(0.34, 860 + i), 'band', (t) => 260 + 520 * swell(t, 0.1, 0.02, 0.2), 0.9).map((v, n) => v * swell(n / RATE, 0.09, 0.02, 0.2));
+  mixIn(x, crumble(0.18, () => 260, 870 + i, 900, 2400), 0.05, 0.12 + rng() * 0.05);
+  return finish(filter(x, 'low', 2400), 0.6, 0.01, 0.05);
+});
+sounds.swoop = () => finish(filter(noise(1.3, 880), 'band', (t) => 300 + 1500 * swell(t, 0.62, 0.05, 0.6), 0.9).map((v, i) => v * swell(i / RATE, 0.62, 0.05, 0.6) ** 1.6), 0.6, 0.02, 0.1);
+// Old silver plate: a thin ring, not a bell.
+many('ting', COUNTS.ting, (rng) => {
+  const hz = lerp(2050, 2350, rng());
+  return finish(struck(1.1, [[hz, 1, 0.24], [hz * 2.63, 0.42, 0.11], [hz * 0.41, 0.3, 0.06], [hz * 5.1, 0.14, 0.03]], 0.0007), 0.5, 0.0008, 0.25);
+});
+sounds.swish = () => finish(filter(noise(0.6, 890), 'band', (t) => 500 + 1100 * swell(t, 0.26, 0.04, 0.28), 1.3).map((v, i) => v * swell(i / RATE, 0.26, 0.04, 0.28)), 0.5, 0.02, 0.06);
 
 // --- The mouse.
 sounds.hop = () => {

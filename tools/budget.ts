@@ -1,10 +1,13 @@
-/** Counts what is in view along level 1, without the extra passes for shadows and contact shade. Usage: node tools/budget.ts [detail] */
+/** Counts what is in view along a level, without the extra passes for shadows and contact shade. Usage: node tools/budget.ts [sill|lines|chimneys] [detail] */
 import { wait, withChrome } from './chrome.ts';
-const shots = ['spawn', 'sillWindow', 'theEnd', 'sillStart', 'firstBend', 'crack', 'parapet', 'descent', 'bigGap', 'sWay', 'alley', 'lastGap', 'finishAhead', 'corner', 'overlook'];
+const level = process.argv[2] ?? 'sill';
+const shots = level === 'lines' ? ['spawn', 'planksAhead', 'onPlanks', 'spoonAhead', 'twoSpoons', 'climbUp', 'yardAhead', 'yard', 'descent', 'lastRun', 'finishAhead', 'theEnd']
+  : level === 'chimneys' ? ['spawn', 'gullCall', 'gullStrike', 'gust', 'calm', 'climbUp', 'bigGap', 'windRow', 'onRow', 'descent', 'gullTwo', 'lastGap', 'finishAhead', 'theEnd']
+  : ['spawn', 'sillWindow', 'theEnd', 'sillStart', 'firstBend', 'crack', 'parapet', 'descent', 'bigGap', 'sWay', 'alley', 'lastGap', 'finishAhead', 'corner', 'overlook'];
 const lots = [0, 1, 2].map((n) => shots.filter((_, i) => i % 3 === n));
 await Promise.all(lots.map((lot) => withChrome(async (page) => {
   for (const shot of lot) {
-    await page.open(`/?shot=${shot}&quality=high`, 1280, 720);
+    await page.open(`/?shot=${shot}&quality=high${level === 'sill' ? '' : `&track=${level}`}`, 1280, 720);
     await wait(400);
     console.log(shot.padEnd(12), await page.js<string>(`(async () => {
       const c = crumbwheel, r = c.renderer, all = r.info.render;
@@ -14,7 +17,7 @@ await Promise.all(lots.map((lot) => withChrome(async (page) => {
       r.info.reset(); r.render(c.scene, c.view.camera);
       return all.drawCalls + ' draws, ' + Math.round(all.triangles / 1000) + 'k triangles in view; ' + passes;
     })()`));
-    if (process.argv[2]) console.log(await page.js<string>(`(() => {
+    if (process.argv[3]) console.log(await page.js<string>(`(() => {
       const c = crumbwheel, sum = {}, f = new Map();
       c.scene.traverseVisible((o) => {
         if (!o.isMesh) return;

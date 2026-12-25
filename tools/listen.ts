@@ -1,6 +1,6 @@
 /**
  * Renders the sound of a whole ride to files, so it can be measured and listened to. Needs `npm run dev`.
- * The bot rides, with two falls on purpose. Usage: node tools/listen.ts <outdir>
+ * The bot rides, with two falls on purpose. Usage: node tools/listen.ts <outdir> [sill|lines|chimneys]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { withChrome } from './chrome.ts';
 
 const out = process.argv[2] ?? 'evidence/m3/sound';
+const level = process.argv[3] ?? 'sill';
 mkdirSync(out, { recursive: true });
 await Promise.all(['all', 'effects', 'world', 'music'].map((only) => withChrome(async (page) => {
   await page.open('/?track=m1&shot=start', 320, 180);
@@ -18,7 +19,7 @@ await Promise.all(['all', 'effects', 'world', 'music'].map((only) => withChrome(
     const player = new Player(ctx, await makeBank());
     const volume = { effects: 0.8, world: 0.7, music: 0.6 };
     for (const k in volume) player.buses[k].gain.value = ${JSON.stringify(only)} === 'all' || k === ${JSON.stringify(only)} ? volume[k] ** 2 * 2 : 0;
-    const run = new Run(TRACKS.sill()), bot = new Bot(3, { greedy: true }), events = [];
+    const run = new Run(TRACKS[${JSON.stringify(level)}]()), bot = new Bot(3, { greedy: true, ...(${level !== 'sill'} ? { novice: true } : {}) }), events = [];
     let falls = 0, lamp = run.lantern;
     const push = [[20, 21.6], [48, 49.6]];
     const frame = (t) => {

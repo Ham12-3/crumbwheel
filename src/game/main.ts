@@ -4,7 +4,7 @@ import { rad } from '../sim/math.ts';
 import { NO_INPUT, spawnRider } from '../sim/rider.ts';
 import type { Rider, RiderInput } from '../sim/rider.ts';
 import { Run } from '../sim/run.ts';
-import { TRACKS } from '../sim/tracks.ts';
+import { LEVELS, TRACKS } from '../sim/tracks.ts';
 import type { TrackId } from '../sim/tracks.ts';
 import { DT, tuning } from '../sim/tuning.ts';
 import type { AssistMode } from '../sim/tuning.ts';
@@ -17,11 +17,13 @@ import { MouseRig } from './mouse.ts';
 import { makeMouseArt } from './art/body.ts';
 import * as places from './art/places.ts';
 import { buildRooftops } from './art/rooftops.ts';
+import { makePerils } from './art/perils.ts';
 import { makeSugar } from './art/sugar.ts';
 import { loadAssets } from './art/assets.ts';
 import { makeFog, makeLight } from './art/light.ts';
 import { makeMaterials } from './art/materials.ts';
 import { makePost } from './art/post.ts';
+import { T } from './art/tsl.ts';
 import { AutoScale, pickQuality } from './art/quality.ts';
 import { CORNER_VIEWS, SCENES, contactSheet } from './shots.ts';
 import { Tumbles } from './tumble.ts';
@@ -46,8 +48,10 @@ await renderer.init();
 /** Level 1 is dressed for Christmas. ?plain shows it without. */
 const festive = trackId === 'sill' && !query.has('plain');
 const quality = pickQuality(query.get('quality'));
-const assets = await loadAssets(renderer, festive);
-const looks = makeMaterials(assets.textures, festive);
+/** Whether anything here moves or breaks. */
+const danger = trackId in places && track.planks.length + track.spoons.length + track.gulls.length + track.winds.length > 0;
+const assets = await loadAssets(renderer, festive, danger);
+const looks = makeMaterials(assets.textures, festive, danger);
 const light = makeLight(assets.textures, quality);
 const scene = new THREE.Scene();
 scene.add(light.dome, light.sun, light.sun.target);
@@ -56,13 +60,16 @@ light.bake(renderer, scene);
 
 /** ?upto=light|materials|detail shows the picture as it was after each step of building it. */
 const upto = query.get('upto') ?? 'effects';
-const stages = { detail: upto === 'detail' || upto === 'effects', effects: upto === 'effects', festive };
-const world = trackId === 'corner' || trackId === 'sill' ? buildRooftops(track, places[trackId], assets, looks, stages) : buildWorld(track);
+const stages = { detail: upto === 'detail' || upto === 'effects', effects: upto === 'effects', festive, ...(track.winds.length ? { wind: T.uniform(0) } : {}) };
+const place = (places as Partial<Record<TrackId, places.Place>>)[trackId];
+const world = place ? buildRooftops(track, place, assets, looks, stages) : buildWorld(track);
+const perils = danger && looks.bend && looks.shade ? makePerils(track, assets, looks, looks.bend, stages.wind ?? { value: 0 }, looks.shade) : null;
 const mouseArt = makeMouseArt(assets, looks, quality);
 const rig = new MouseRig(mouseArt);
 const tumbles = new Tumbles(track, mouseArt);
 const sugar = makeSugar(track, assets, looks);
 scene.add(world.group, sugar.group, rig.root, tumbles.group);
+if (perils) scene.add(perils.group);
 if (upto === 'light') {
   const clay = new THREE.MeshStandardNodeMaterial({ color: 0x9a958e, roughness: 0.9 });
   scene.traverse((o) => {
@@ -141,7 +148,8 @@ function present(alpha: number, dt: number): void {
   tumbles.update(dt);
   for (const l of world.lanterns) l.light(l.s <= run.lantern ? 1 : 0);
   world.update?.(dt, pose.x, pose.y, pose.z, run.lantern);
-  sugar.update(run.crystals, dt);
+  perils?.update(run, dt);
+  sugar.update(run, dt);
   const target = new THREE.Vector3(pose.x, pose.y + 1.2, pose.z);
   fadeBlockers(view.camera.position, target, blockers);
   light.follow(pose.x, pose.y, pose.z);
@@ -205,7 +213,14 @@ const panel = new DebugPanel({
   setReducedMotion,
 });
 const sound = new Sound();
-const hud = new Hud({ run, sound, festive, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion });
+/** The same address with another level in it, so other choices carry over. */
+const levels = LEVELS.map((id) => {
+  const q = new URLSearchParams(query);
+  for (const k of ['shot', 'sheet', 'bot']) q.delete(k);
+  q.set('track', id);
+  return { name: TRACKS[id]().name, href: `?${q}`, here: id === trackId };
+});
+const hud = new Hud({ run, sound, festive, levels, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion });
 
 let previous = 0;
 let debt = 0;
@@ -248,7 +263,7 @@ function frame(now: number): void {
   panel.update();
 }
 
-const stageKit = { view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
+const stageKit = { perils, view, run, track, stage, advance, tumbles, rad, rig, tick, present, render: draw, canvas };
 export type StageKit = typeof stageKit;
 
 /**
@@ -302,7 +317,7 @@ if (shot && SCENES[shot]) {
 document.documentElement.dataset.ready = 'yes';
 Object.assign(window, {
   crumbwheel: {
-    ...stageKit, tuning, view, hud, sound, frames, cost, stats, renderer, scene, auto, quality,
+    ...stageKit, namedMats: looks.named, tuning, view, hud, sound, frames, cost, stats, renderer, scene, auto, quality,
     setBot: (seed: number | null) => (bot = seed === null ? null : new Bot(seed)),
   },
 });

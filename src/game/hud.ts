@@ -13,6 +13,8 @@ export interface HudHooks {
   run: Run;
   sound: Sound;
   festive: boolean;
+  /** Every level in order, and where each one lives. */
+  levels: { name: string; href: string; here: boolean }[];
   again: () => void;
   reducedMotion: () => boolean;
   setReducedMotion: (on: boolean) => void;
@@ -41,6 +43,7 @@ export class Hud {
     addEventListener('keydown', (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey) return;
       if (e.code === 'Escape') this.pause(!this.paused);
+      if (e.code === 'Enter' && !this.card.hidden && !this.paused) this.card.querySelector('a')?.click();
       if (e.code === 'KeyM') this.setMuted(!hooks.sound.volumes.muted);
     });
     // With a mouse the pause button shows only while the mouse is moving. On touch it is always there, faintly.
@@ -84,7 +87,16 @@ export class Hud {
       this.pause(false);
       this.hooks.again();
     });
-    this.panel.append(slider('Mouse and biscuit', 'effects'), slider('Wind and city', 'world'), slider('Music', 'music'), muteRow, motionRow, make('p', {}, [go, over]));
+    this.panel.append(slider('Mouse and biscuit', 'effects'), slider('Wind and city', 'world'), slider('Music', 'music'), muteRow, motionRow, make('p', {}, [go, over]), this.levels());
+  }
+
+  private levels(): HTMLElement {
+    const links = this.hooks.levels.map((l) => {
+      const a = make('a', { href: l.href, textContent: l.name });
+      if (l.here) a.setAttribute('aria-current', 'page');
+      return a;
+    });
+    return make('nav', { ariaLabel: 'Levels' }, links);
   }
 
   pause(on: boolean): void {
@@ -93,6 +105,12 @@ export class Hud {
     this.hooks.sound.pause(on);
     if (on) this.panel.querySelector('button')!.focus();
     else (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  private onwards(): HTMLElement[] {
+    const i = this.hooks.levels.findIndex((l) => l.here);
+    const next = i >= 0 ? this.hooks.levels[i + 1] : undefined;
+    return next ? [make('a', { href: next.href, textContent: `Next: ${next.name}` })] : [];
   }
 
   update(now: number): void {
@@ -117,7 +135,7 @@ export class Hud {
       const falls = run.falls.length;
       const again = matchMedia('(pointer: coarse)').matches ? 'Tap to ride again' : 'Hop to ride again';
       const lines = [clockText(t), ...(total ? [`${run.crystals.size} of ${total} sugar crystals`] : []), falls === 0 ? 'No falls' : falls === 1 ? '1 fall' : `${falls} falls`];
-      this.card.replaceChildren(...(this.hooks.festive ? [make('span', { textContent: 'Merry Christmas!' })] : []), make('strong', { textContent: lines[0]! }), ...lines.slice(1).map((l) => make('span', { textContent: l })), make('em', { textContent: again }));
+      this.card.replaceChildren(...(this.hooks.festive ? [make('span', { textContent: 'Merry Christmas!' })] : []), make('strong', { textContent: lines[0]! }), ...lines.slice(1).map((l) => make('span', { textContent: l })), make('em', { textContent: again }), ...this.onwards());
     }
     this.card.hidden = !show;
   }

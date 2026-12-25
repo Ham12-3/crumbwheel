@@ -118,6 +118,8 @@ export class Run {
     const { reach, height } = tuning.crystal;
     this.track.crystals.forEach((c, i) => {
       if (Math.abs(c.s - r.s) > reach || Math.abs(c.e - r.e) > reach || r.y - c.y > height || this.crystals.has(i)) return;
+      // Sugar on a broken plank has gone down with it.
+      if (this.hazards.broken(c.s, this.hazards.clock)) return;
       this.crystals.add(i);
     });
   }

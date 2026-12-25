@@ -42,6 +42,12 @@ export function gustAt(w: Wind, t: number): number {
   return smoothstep(0.35, 0.5, p) * (1 - smoothstep(0.78, 0.95, p));
 }
 
+/** How hard the wind blows near a place, signed by its direction, a little before the mouse feels it. */
+export function windNear(track: Track, s: number, clock: number): number {
+  const w = track.winds.find((q) => s > q.from - 45 && s < q.to + 6);
+  return w ? Math.sign(w.push) * gustAt(w, clock + tuning.hazard.windWarning) : 0;
+}
+
 export type GullPhase = 'away' | 'coming' | 'leaving';
 export interface Gull {
   phase: GullPhase;

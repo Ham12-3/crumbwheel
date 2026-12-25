@@ -160,9 +160,10 @@ export function makeExtras(maps: Textures, festive = false): Record<string, THRE
 const min2 = (v: Node): Node => T.min(T.min(v.x, v.x.oneMinus()), T.min(v.y, v.y.oneMinus()));
 
 /** Smoke from morning fires: soft puffs that rise, drift with the wind and thin out. */
-export function makeSmoke(maps: Textures, from: THREE.Vector3[]): THREE.Mesh {
+/** `wind` is a uniform from -1 to 1: gusts lay the plume over sideways, towards the left or the right of the street. */
+export function makeSmoke(maps: Textures, from: THREE.Vector3[], wind?: Node): THREE.Mesh {
   const { instanceIndex, cameraViewMatrix, cameraProjectionMatrix, vec4, cos } = T;
-  const each = 16;
+  const each = wind ? 34 : 16;
   const quad = new THREE.PlaneGeometry(1, 1);
   const g = new THREE.InstancedBufferGeometry();
   g.index = quad.index;
@@ -173,9 +174,10 @@ export function makeSmoke(maps: Textures, from: THREE.Vector3[]): THREE.Mesh {
   g.setAttribute('start', new THREE.InstancedBufferAttribute(start, 4));
   const at = attribute('start', 'vec4');
   const id = instanceIndex.toFloat();
-  const age = fract(at.w.add(time.mul(0.045)));
+  const age = fract(at.w.add(time.mul(wind ? 0.062 : 0.045)));
   const wander = hash(id.add(9)).sub(0.5);
-  const centre = at.xyz.add(vec3(age.mul(9).add(age.mul(age).mul(26)), age.mul(22).add(age.sqrt().mul(4)), wander.mul(age).mul(7).add(age.mul(8))));
+  const still = at.xyz.add(vec3(age.mul(9).add(age.mul(age).mul(26)), age.mul(22).add(age.sqrt().mul(4)), wander.mul(age).mul(7).add(age.mul(8))));
+  const centre = wind ? still.add(vec3(0, wind.abs().mul(age.mul(-15).sub(age.sqrt().mul(2.5))), wind.mul(age.sqrt().mul(13).add(age.mul(34))))) : still;
   const size = age.mul(11).add(1.6);
   const turn = hash(id).mul(6.3).add(age.mul(wander).mul(3));
   const corner = positionGeometry.xy;
@@ -186,7 +188,7 @@ export function makeSmoke(maps: Textures, from: THREE.Vector3[]): THREE.Mesh {
   const st = uv();
   const puff = map2(maps, st.mul(0.45).add(varying(vec2(hash(id.add(3)), hash(id.add(7)))))).mul(smoothstep(0.5, 0.1, st.sub(0.5).length()));
   m.colorNode = mix(vec3(0.42, 0.42, 0.47), vec3(0.95, 0.72, 0.55), smoothstep(0.2, 0.9, st.y.oneMinus().mul(0.4).add(puff)));
-  m.opacityNode = smoothstep(0.12, 0.6, puff).mul(life).mul(0.5);
+  m.opacityNode = smoothstep(0.12, wind ? 0.45 : 0.6, puff).mul(life).mul(wind ? 0.78 : 0.5);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;

@@ -11,6 +11,7 @@ import { FOG_TOP, air, fogRipple, sunDir } from './light.ts';
 import { lanternLook } from './materials.ts';
 import type { Materials } from './materials.ts';
 import type { House, OnRoof, Place } from './places.ts';
+import { LINE_HIGH } from './perils.ts';
 import { NO_AO_LAYER } from './post.ts';
 import { Scatter, complete, seeded } from './scatter.ts';
 import { T } from './tsl.ts';
@@ -21,7 +22,7 @@ const PITCH = (37 * Math.PI) / 180;
 const EAVES = 73;
 type Turn = [number, number, number];
 
-export interface Stage { detail: boolean; effects: boolean; /** Dress it for Christmas. */ festive?: boolean }
+export interface Stage { detail: boolean; effects: boolean; /** Dress it for Christmas. */ festive?: boolean; /** Bends the smoke: -1 to 1. */ wind?: Node }
 
 export function buildRooftops(track: Track, place: Place, assets: Assets, mats: Materials, stage: Stage): World {
   const group = new THREE.Group();
@@ -116,7 +117,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   };
   place.houses.forEach(cover);
   // Under snow there is no moss to see, and what it cost pays for the decorations.
-  if (!stage.festive) field.add(['moss0', 'moss1'], mosses, { cast: true, far: null, within: 34 });
+  if (!stage.festive) field.add(['moss0', 'moss1'], mosses, { cast: true, far: null, within: place.bunting ? 22 : 34 });
   field.add('ridge', ridges, { cast: true, material: mats.named.ridge!, far: 'ridgeFar', within: 40 });
 
   // --- Party walls: rendered sides, coping stones laid down each slope.
@@ -198,7 +199,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   }
   field.add(['slate0', 'slate1', 'slate2', 'slate3'], caps, { cast: true, far: 'slateFar', within: 24 });
   field.add('dormer', place.dormers.map((w) => at(...slopeAt(w, 0), [0, (-w.side * Math.PI) / 2, 0])), { cast: true });
-  if (place.smoking.length) group.add(makeSmoke(assets.textures, place.smoking.map((i) => new THREE.Vector3(place.stacks[i]![0], place.stacks[i]![1] + (place.stacks[i]![4] === 'C' ? 40 : 44), place.stacks[i]![2] + 0.2))));
+  if (place.smoking.length) group.add(makeSmoke(assets.textures, place.smoking.map((i) => new THREE.Vector3(place.stacks[i]![0], place.stacks[i]![1] + (place.stacks[i]![4] === 'C' ? 40 : 44), place.stacks[i]![2] + 0.2)), stage.wind));
 
   // --- Terraces standing in the fog. Each row runs along x, so the houses are turned a quarter.
   const houses: THREE.Matrix4[] = [];
@@ -275,20 +276,74 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
     const [a, b] = [inside[0]!, inside.at(-1)!];
     for (const e of [-1.15, 1.15]) between(new THREE.Vector3(a.x, a.y - THICKNESS - 0.24, a.z + e), new THREE.Vector3(b.x, b.y - THICKNESS - 0.24, b.z + e), 2.1);
   }
-  const w = place.washing;
-  if (w) {
+  const washing = [...(place.washing ? [{ ...place.washing, items: place.washing.towels.map((x): [string, number] => ['towel', x]) }] : []), ...(place.lines ?? [])];
+  const highAt = (w: (typeof washing)[number], x: number): number => w.y - 1.6 * (1 - ((2 * (x - w.from)) / (w.to - w.from) - 1) ** 2);
+  const WIDE: Record<string, number[]> = { towel: [-6.4, 0, 6.4], sheet: [-12.4, -4, 4, 12.4], shirt: [-7.8, 0, 7.8], socks: [-1.7, 1.7] };
+  const pegs: THREE.Matrix4[] = [];
+  const cords: THREE.BufferGeometry[] = [];
+  for (const w of washing) {
     for (const [x, tip] of [[w.from, 0.4], [w.to, -0.4]] as const) {
       const foot = new THREE.Vector3(x - tip * 3, (ground(x - tip * 3, w.z) ?? -20) - 0.4, w.z);
       between(foot, new THREE.Vector3(x, w.y + 0.5, w.z), 3.4);
     }
     const line: THREE.Vector3[] = [];
     for (let i = 0; i <= 30; i++) line.push(new THREE.Vector3(w.from + ((w.to - w.from) * i) / 30, w.y - 1.6 * (1 - (i / 15 - 1) ** 2), w.z));
-    const rope = new THREE.Mesh(complete(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 60, 0.07, 6)), mats.named.twine!);
-    rope.castShadow = true;
-    group.add(rope);
-    const height = (x: number): number => w.y - 1.6 * (1 - ((2 * (x - w.from)) / (w.to - w.from) - 1) ** 2);
-    if (!stage.festive) field.add('towel', w.towels.map((x) => at(x, height(x) + 0.1, w.z, [0, 0, (height(x + 5) - height(x - 5)) / 10])), { cast: true });
-    field.add('peg', w.towels.flatMap((x) => [-6.4, 0, 6.4].map((d) => at(x + d, height(x + d) - 0.55, w.z - 0.1, [0, 0, -Math.PI / 2], 1.5))));
+    cords.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 60, 0.07, 6));
+    const height = (x: number): number => highAt(w, x);
+    for (const kind of new Set(w.items.map((q) => q[0]))) {
+      if (stage.festive && kind === 'towel') continue; // stockings hang there instead
+      field.add(kind, w.items.filter((q) => q[0] === kind).map(([, x]) => at(x, height(x) + 0.1, w.z, [0, 0, (height(x + 5) - height(x - 5)) / 10])), { cast: true });
+    }
+    pegs.push(...w.items.flatMap(([kind, x]) => WIDE[kind]!.map((d) => at(x + d, height(x + d) - 0.55, w.z - 0.1, [0, 0, -Math.PI / 2], 1.5))));
+  }
+  field.add('peg', pegs, place.lines ? { far: null, within: 60 } : {});
+  // --- Lines across the road for the spoons, on two poles or tied to the washing lines beside it.
+  const cord = (a: THREE.Vector3, b: THREE.Vector3, sag: number, thick = 0.035): void => {
+    const points = Array.from({ length: 9 }, (_, i) => a.clone().lerp(b, i / 8).add(new THREE.Vector3(0, sag * ((i / 4 - 1) ** 2 - 1), 0)));
+    cords.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, thick, 6));
+  };
+  for (const sp of track.spoons) {
+    const q = track.at(sp.s);
+    const top = q.y + LINE_HIGH + 0.25;
+    const ends = [-1, 1].map((side) => {
+      const e = side * (q.width / 2 + 1.15);
+      const [x, z] = [q.x - Math.sin(q.heading) * e, q.z + Math.cos(q.heading) * e];
+      const floor = ground(x, z);
+      const beside = washing.filter((w) => q.x > w.from && q.x < w.to && Math.sign(w.z - q.z) === side).sort((a, b) => Math.abs(a.z - q.z) - Math.abs(b.z - q.z))[0];
+      if (floor === null && beside) return new THREE.Vector3(q.x, highAt(beside, q.x), beside.z);
+      const foot = new THREE.Vector3(x, (floor ?? q.y - 6) - 0.4, z);
+      const tip = new THREE.Vector3(x + span(-0.05, 0.05), top + 0.35, z + side * 0.12);
+      const [low, high] = [foot.clone().lerp(tip, 0.45), foot.clone().lerp(tip, 0.55)];
+      between(foot, high.clone().add(new THREE.Vector3(0.14, 0, 0)), 1.7);
+      between(low, tip, 1.6);
+      tie(foot.clone().lerp(tip, 0.47).add(new THREE.Vector3(0.07, 0, 0)), q.heading);
+      tie(foot.clone().lerp(tip, 0.53).add(new THREE.Vector3(0.07, 0, 0)), q.heading);
+      // A brace to the road's own beam, so it cannot fall over.
+      between(new THREE.Vector3(q.x, q.y - THICKNESS - 0.1, q.z), new THREE.Vector3(x, q.y - THICKNESS + 0.1, z), 1);
+      return new THREE.Vector3(x, top, z);
+    });
+    const middle = q.y + LINE_HIGH;
+    cord(ends[0]!, ends[1]!, (ends[0]!.y + ends[1]!.y) / 2 - middle);
+  }
+  // --- Wafer planks lie on two ropes, pulled tight between the trestles at each end.
+  for (let i = 0; i < track.planks.length; ) {
+    let j = i;
+    while (j + 1 < track.planks.length && track.planks[j + 1]!.from - track.planks[j]!.to < 0.01) j++;
+    const [a, b] = [track.planks[i]!.from - 0.55, track.planks[j]!.to + 0.55];
+    for (const side of [-1, 1]) {
+      const e = side * track.at((a + b) / 2).width * 0.31;
+      const run = Array.from({ length: Math.ceil((b - a) / 3) + 1 }, (_, k, all = Math.ceil((b - a) / 3)) => {
+        const p = track.point(a + ((b - a) * k) / all, e);
+        return new THREE.Vector3(p.x, p.y - 0.4, p.z);
+      });
+      cords.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), run.length * 6, 0.085, 7));
+    }
+    i = j + 1;
+  }
+  if (cords.length) {
+    const ropes = new THREE.Mesh(complete(mergeGeometries(cords)), mats.named.twine!);
+    ropes.castShadow = ropes.receiveShadow = true;
+    group.add(ropes);
   }
   const legs = new THREE.InstancedMesh(stick, mats.named.wood!, sticks.length);
   sticks.forEach((m, i) => legs.setMatrixAt(i, m));
@@ -304,7 +359,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
 
   // --- Lanterns.
   /** Knots, wire, wick and rims: too small to see from far away. */
-  const trinkets: { at: THREE.Vector3; parts: THREE.Mesh[] }[] = [];
+  const trinkets: { at: THREE.Vector3; parts: THREE.Mesh[]; whole: THREE.Group }[] = [];
   const lanterns: World['lanterns'] = track.lanterns.map((s) => {
     const parts: THREE.Mesh[] = [];
     const q = track.at(s);
@@ -323,7 +378,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
     g.position.set(p.x, p.y, p.z);
     g.rotation.y = -q.heading + 0.25;
     if (stage.detail) group.add(g);
-    trinkets.push({ at: g.position, parts });
+    trinkets.push({ at: g.position, parts, whole: g });
     const lamp = new THREE.Vector3(0, 2.02, -0.5).applyEuler(g.rotation).add(g.position);
     return { s, position: new THREE.Vector3(p.x, p.y + 1.4, p.z), lamp, light: (on: number) => (look.lit.value = on), fade: (a: number) => (look.fade.value = a) };
   });
@@ -368,7 +423,9 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
       field.update(eye.set(x, y, z));
       festive?.update(dt, eye);
       for (const t of trinkets) {
-        const near = t.at.distanceTo(eye) < 65;
+        // On the longer levels the far ones are lost in haze anyway.
+        if (place.bunting) t.whole.visible = t.at.distanceTo(eye) < 210;
+        const near = t.at.distanceTo(eye) < (place.bunting ? 40 : 65);
         if (t.parts[0]?.visible !== near) for (const m of t.parts) m.visible = near;
       }
       const l = (lanterns as (World['lanterns'][number] & { lamp: THREE.Vector3 })[])[lantern < 0 ? 0 : lanterns.findIndex((q) => q.s === lantern)] ?? null;
@@ -397,7 +454,7 @@ function dress(
     const heap = Math.floor(rng() * 14 * metres);
     const s = i % 3 ? span(0.5, track.length - 0.5) : 3 + heap * 3.7 + span(-0.8, 0.8);
     const side = rng() < 0.5 ? -1 : 1;
-    if (!track.solidAt(s)) continue;
+    if (!track.solidAt(s) || track.at(s).surface !== 'waffle') continue;
     const e = i % 3 ? span(-1.7, 1.7) : side * (1.05 + rng() * 0.65);
     const size = 0.01 + 0.036 * rng() ** 3;
     // Loose bits roll down into the pockets, or rest along the edge.
@@ -408,7 +465,7 @@ function dress(
   for (let i = 0; i < 2600 * metres; i++) {
     const s = span(0.5, track.length - 0.5);
     const e = span(-1.8, 1.8);
-    if (noise2(s * 0.55, e * 0.8, 31) < 0.05 || !track.solidAt(s)) continue;
+    if (noise2(s * 0.55, e * 0.8, 31) < 0.05 || !track.solidAt(s) || track.at(s).surface !== 'waffle') continue;
     const onRidge = rng() < 0.4;
     const p = track.point(onRidge ? Math.round(s / 0.5) * 0.5 + span(-0.04, 0.04) : inPocket(s), onRidge ? e : inPocket(e));
     const size = span(0.007, 0.0135);
@@ -446,7 +503,7 @@ function dress(
     return at(p.x, p.y, p.z, [span(-0.05, 0.05), -q.heading + side * 0.25 + span(-0.1, 0.1), span(-0.05, 0.05)], 1.05);
   })));
   field.add('flag', flags, { cast: true });
-  if (track.marks.finish && place.bakery) {
+  if (track.marks.finish && (place.bakery || place.bunting)) {
     const q = track.at(track.finish);
     field.add('bunting', [at(q.x, q.y, q.z, [0, -q.heading, 0])], { cast: true });
   }

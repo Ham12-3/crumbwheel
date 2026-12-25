@@ -29,11 +29,11 @@ function pieces(root: THREE.Object3D): Record<string, Prop> {
   return out;
 }
 
-export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false): Promise<Assets> {
+export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false, perils = false): Promise<Assets> {
   const base = import.meta.env.BASE_URL;
   const ktx = new KTX2Loader().setTranscoderPath(`${base}basis/`).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [maps, props, sill, mouse, xmas] = await Promise.all([
+  const [maps, props, sill, mouse, xmas, danger] = await Promise.all([
     Promise.all(TEXTURES.map(async (name) => {
       const t = await ktx.loadAsync(`${base}textures/${name}.ktx2`);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -45,10 +45,11 @@ export async function loadAssets(renderer: THREE.WebGPURenderer, festive = false
     gltf.loadAsync(`${base}models/sill.glb`),
     gltf.loadAsync(`${base}models/mouse.glb`),
     festive ? gltf.loadAsync(`${base}models/festive.glb`) : null,
+    perils ? gltf.loadAsync(`${base}models/perils.glb`) : null,
   ]);
   ktx.dispose();
   const parts = pieces(mouse.scene);
-  const kit = { ...pieces(props.scene), ...pieces(sill.scene), ...(xmas ? pieces(xmas.scene) : {}) };
+  const kit = { ...pieces(props.scene), ...pieces(sill.scene), ...(xmas ? pieces(xmas.scene) : {}), ...(danger ? pieces(danger.scene) : {}) };
   // Give every piece the same attributes, so one material can serve several.
   for (const list of [...Object.values(kit), ...Object.values(parts)]) for (const { geometry: g } of list) complete(g);
   let bones: string[] = [];

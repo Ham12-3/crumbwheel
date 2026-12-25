@@ -20,6 +20,12 @@ export interface Place {
   /** Where the terrace carries on beyond our own roofs. */
   terraceFrom: number;
   bakery: boolean;
+  /** More brick end walls. */
+  gables?: { x: number; ridge: number }[];
+  /** Washing strung between two poles: x of each end, z, height, and what hangs where. */
+  lines?: { from: number; to: number; z: number; y: number; items: [string, number][] }[];
+  /** Bunting over the finish. */
+  bunting?: boolean;
   /** Two canes carry the road across here. */
   alley?: { from: number; to: number };
   /** Clothes line on two props: x of each end, z, height. */
@@ -66,4 +72,83 @@ export const sill: Place = {
     { name: 'saucer', s: 419.8, e: 0, y: 0.0, turn: [0, 0, 0], scale: 1.05 },
   ],
   feather: [48, -2.7, 1.85],
+};
+
+/** Level 2. Two streets back to back, with a yard full of washing between them. */
+export const lines: Place = {
+  houses: [
+    { from: -60, to: 134, ridge: -2.5, cover: 'slate' },
+    { from: 134, to: 249, ridge: -3.6, cover: 'tile' },
+    { from: 285, to: 540, ridge: -3.4, cover: 'slate' },
+  ],
+  parapets: [{ x: 134, ridge: -2.5, rise: 1.4 }, { x: 247.5, ridge: -3.6, rise: 1.2 }, { x: 287.5, ridge: -3.4, rise: 1.0 }, { x: 420, ridge: -3.4, rise: 1.5 }],
+  gable: { x: 284.6, ridge: -3.4 },
+  stacks: [[30, -31, -26, 0.01, 'B'], [134, -31, 28, 0, 'A'], [134, -36, -34, 0.02, 'C'], [196, -40, -24, 0, 'B'], [238, -34, 40, 0.01, 'C'], [332, -32, 27, 0, 'A'], [420, -30, 27, 0.01, 'B'], [420, -36, -34, 0, 'C'], [492, -30, -20, 0, 'A']],
+  smoking: [1, 3, 7],
+  skylights: [{ x: 78, side: -1, down: 26 }, { x: 166, side: -1, down: 30 }, { x: 306, side: -1, down: 26 }, { x: 400, side: 1, down: 22 }],
+  dormers: [{ x: 104, side: 1, down: 44 }, { x: 220, side: -1, down: 46 }, { x: 368, side: 1, down: 44 }],
+  aerials: [[50, -10.5, -9, 0.62], [174, -14, -12, 0.7], [318, -14, -11, 0.66], [446, -12, 14, 0.7]],
+  terraceFrom: 600, bakery: false, bunting: true,
+  lines: [
+    { from: 40, to: 92, z: 27, y: 10, items: [['shirt', 53], ['socks', 66], ['towel', 75], ['socks', 84]] },
+    { from: 150, to: 200, z: -17, y: 8.5, items: [['towel', 160], ['shirt', 176], ['socks', 190]] },
+    // Either side of the road across the yard. The spoons hang from lines tied between these two.
+    { from: 246, to: 289, z: 2.4, y: 8.9, items: [['shirt', 260], ['towel', 273.5], ['socks', 281]] },
+    { from: 246, to: 289, z: 17.4, y: 8.9, items: [['sheet', 268], ['socks', 285]] },
+    { from: 247, to: 288, z: -20, y: 12, items: [['sheet', 267]] },
+    { from: 247, to: 288, z: 42, y: 13, items: [['shirt', 258], ['shirt', 277]] },
+    { from: 344, to: 392, z: -24, y: 8, items: [['shirt', 358], ['towel', 374], ['socks', 384]] },
+  ],
+  lost: [
+    { name: 'peg', s: 26, e: 1.9, turn: [0, 0.6, 0], scale: 0.9 },
+    { name: 'button', s: 58, e: -1.6, y: 0.03, turn: [0, 0.4, 0.04], scale: 0.62 },
+    { name: 'leaf', s: 90, e: 1.5, y: 0.02, turn: [0.05, 2.2, 0], scale: 0.8 },
+    { name: 'thimble', s: 118, e: -1.9, turn: [0, 0, 0], scale: 0.85 },
+    { name: 'peg', s: 160, e: 1.7, turn: [0, -0.8, 0], scale: 0.9 },
+    { name: 'match', s: 200, e: 1.5, y: 0.02, turn: [0, 0.5, 0], scale: 1 },
+    { name: 'peg', s: 230, e: -1.5, turn: [0, 1.2, 0], scale: 0.9 },
+    { name: 'button', s: 292, e: 1.7, y: 0.03, turn: [0, 0.2, 0], scale: 0.55 },
+    { name: 'ticket', s: 334, e: 1.8, y: 0.035, turn: [0.05, 0.45, 0.03], scale: 0.95 },
+    { name: 'leaf', s: 390, e: -1.6, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
+    { name: 'thimble', s: 446, e: 1.5, turn: [0, 0, 0], scale: 0.85 },
+  ],
+  feather: [20, -2.7, 1.85],
+};
+
+/** Level 3. The road runs between long rows of smoking pots, with open sky where the gull comes in. */
+const ROW = Math.PI / 2;
+export const chimneys: Place = {
+  houses: [
+    { from: -60, to: 124, ridge: -2.5, cover: 'tile' },
+    { from: 124, to: 270, ridge: -3.2, cover: 'slate' },
+    { from: 270, to: 560, ridge: -2.8, cover: 'slate' },
+  ],
+  parapets: [{ x: 124, ridge: -2.5, rise: 1.3 }, { x: 270, ridge: -2.8, rise: 1.2 }, { x: 420, ridge: -2.8, rise: 1.4 }],
+  stacks: [
+    [34, -31, 25, 0, 'B'], [124, -33, 26, 0, 'C'],
+    // The first wind: it blows from the left row to the right one, across the road.
+    [146, -39, -14.5, ROW, 'A'], [184, -39.6, -14.8, ROW + 0.01, 'C'], [156, -41, 14.5, ROW, 'B'],
+    [222, -38, 34, 0, 'A'], [246, -36, -36, 0.02, 'B'],
+    // The row itself, close on both sides.
+    [298, -37.5, 1.4, ROW, 'C'], [292, -39, -25, ROW, 'A'], [330, -40, -27, ROW + 0.01, 'B'],
+    [420, -33, 34, 0, 'C'], [392, -40, -15, ROW, 'B'], [470, -33, 26, 0.01, 'A'],
+  ],
+  smoking: [2, 3, 4, 7, 8, 11],
+  skylights: [{ x: 62, side: 1, down: 24 }, { x: 206, side: 1, down: 22 }, { x: 352, side: 1, down: 28 }],
+  dormers: [{ x: 92, side: 1, down: 44 }, { x: 232, side: -1, down: 46 }, { x: 446, side: -1, down: 46 }],
+  aerials: [[76, -12.5, 9, 0.66], [212, -13, -12, 0.7], [360, -13, -14, 0.66], [452, -12, 12, 0.7]],
+  terraceFrom: 620, bakery: false, bunting: true,
+  lost: [
+    { name: 'leaf', s: 30, e: 1.9, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
+    { name: 'feather', s: 52, e: 1.3, y: 0.06, turn: [0.1, 0.8, 0], scale: 0.8 },
+    { name: 'button', s: 108, e: -1.7, y: 0.03, turn: [0, 0.4, 0.04], scale: 0.62 },
+    { name: 'leaf', s: 139, e: 1.6, y: 0.02, turn: [0.05, 2.2, 0], scale: 0.8 },
+    { name: 'feather', s: 200, e: -1.2, y: 0.06, turn: [0.1, -0.5, 0], scale: 0.8 },
+    { name: 'match', s: 262, e: 1.4, y: 0.02, turn: [0, 0.5, 0], scale: 1 },
+    { name: 'ticket', s: 318, e: -1.6, y: 0.035, turn: [0.05, 0.45, 0.03], scale: 0.95 },
+    { name: 'thimble', s: 366, e: -1.7, turn: [0, 0, 0], scale: 0.85 },
+    { name: 'feather', s: 382, e: 1.4, y: 0.06, turn: [0.1, 1.4, 0], scale: 0.8 },
+    { name: 'leaf', s: 446, e: 1.6, y: 0.02, turn: [0, 0.6, 0], scale: 0.7 },
+  ],
+  feather: [16, -2.7, 1.85],
 };

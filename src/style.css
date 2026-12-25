@@ -26,6 +26,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #c9cfd4; fon
 #card { position: fixed; left: 50%; bottom: 11%; translate: -50% 0; display: grid; gap: 3px; text-align: center; pointer-events: none; padding: 16px 30px 14px; background: #f7f0e6ee; color: #2b2320; border-radius: 6px; font-size: 16px; animation: arrive 0.35s ease-out; white-space: nowrap; }
 #card strong { font-size: 34px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
 #card em { font-style: normal; margin-top: 8px; color: #6b5a50; font-size: 14px; }
+#card a { pointer-events: auto; margin: 10px auto 0; padding: 11px 20px; background: #2b2320; color: #f7f0e6; border-radius: 4px; text-decoration: none; }
 @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
 /* On a phone held sideways the card stands beside the mouse, not on it. */
 @media (max-height: 500px) { #card { left: max(24px, env(safe-area-inset-left)); bottom: 50%; translate: 0 50%; } }
@@ -38,4 +39,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #c9cfd4; fon
 #panel p { display: flex; gap: 10px; margin: 14px 0 0; }
 #panel button { flex: 1; min-height: 44px; border: 0; border-radius: 4px; font: inherit; cursor: pointer; background: #e6d8c5; color: inherit; }
 #panel button:first-child { background: #2b2320; color: #f7f0e6; }
+#panel nav { display: grid; gap: 2px; margin-top: 14px; }
+#panel nav a { min-height: 40px; display: flex; align-items: center; color: inherit; }
+#panel nav a[aria-current] { font-weight: 600; text-decoration: none; }
+#card a:focus-visible { outline: 2px solid #a4561f; outline-offset: 2px; }
 #panel :focus-visible, #pause:focus-visible { outline: 2px solid #a4561f; outline-offset: 2px; }

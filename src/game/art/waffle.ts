@@ -127,19 +127,23 @@ function slab(track: Track, from: number, to: number, seed: number, detail: 0 | 
 export function buildWaffle(track: Track, material: THREE.Material, scatter: Scatter): number[] {
   const end = Math.floor(track.length / 0.5) * 0.5;
   // Joints fall at every gap as well as every SLAB_LENGTH.
-  const cuts = [0, end, ...track.gaps.flatMap((g) => [g.from, g.to])].sort((a, b) => a - b);
+  // Wafer is laid separately, so waffle stops where it starts.
+  const beds = track.planks.filter((p) => track.at(p.from - 0.1).surface !== 'wafer' || !track.solidAt(p.from - 0.1)).map((p) => p.from);
+  const ends = track.planks.filter((p) => track.at(p.to + 0.1).surface !== 'wafer' || !track.solidAt(p.to + 0.1)).map((p) => p.to);
+  const cuts = [...new Set([0, end, ...track.gaps.flatMap((g) => [g.from, g.to]), ...beds, ...ends].map((s) => Math.round(s * 1000) / 1000))].sort((a, b) => a - b);
   const joints: number[] = [];
   let i = 0;
   for (let c = 0; c + 1 < cuts.length; c++) {
     const [from, to] = [cuts[c]!, cuts[c + 1]!];
-    if (!track.solidAt((from + to) / 2)) continue;
+    if (!track.solidAt((from + to) / 2) || track.at((from + to) / 2).surface === 'wafer') continue;
+    const snapped: [boolean, boolean] = [from > 0 && !track.solidAt(from - 0.1), to < end && !track.solidAt(to + 0.1)];
     const parts = Math.max(1, Math.round((to - from) / SLAB_LENGTH));
     const cut = (k: number): number => (k === parts ? to : k ? Math.round((from + (k * (to - from)) / parts) / 0.5) * 0.5 : from);
     joints.push(from + 0.2, ...Array.from({ length: parts - 1 }, (_, k) => cut(k + 1)), to - 0.2);
     // Four slabs to a mesh: fewer things to draw, and still small enough to swap by distance.
     for (let k = 0; k < parts; i += RUN, k += RUN) {
       const make = (detail: 0 | 1 | 2): THREE.Mesh => {
-        const run = Array.from({ length: Math.min(RUN, parts - k) }, (_, n) => slab(track, cut(k + n), cut(k + n + 1), i + n, detail, [k + n === 0 && from > 0, k + n === parts - 1 && to < end]));
+        const run = Array.from({ length: Math.min(RUN, parts - k) }, (_, n) => slab(track, cut(k + n), cut(k + n + 1), i + n, detail, [k + n === 0 && snapped[0], k + n === parts - 1 && snapped[1]]));
         const mesh = new THREE.Mesh(mergeGeometries(run), material);
         mesh.castShadow = detail < 2;
         mesh.receiveShadow = true;
