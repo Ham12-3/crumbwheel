@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import rest from '../../../art/mouse_rest.json';
 import type { Assets } from './assets.ts';
+import { hatLook } from './festive.ts';
 import { SUN_COLOR, sunDir } from './light.ts';
 import { relief } from './materials.ts';
 import type { Materials } from './materials.ts';
@@ -38,6 +39,8 @@ export interface MouseArt {
   whiskers: THREE.BufferGeometry;
   mats: { undercoat: THREE.Material; fur: THREE.Material; skin: THREE.Material; ear: THREE.Material; claw: THREE.Material; eye: THREE.Material; lid: THREE.Material; nose: THREE.Material; whisker: THREE.Material; tail: THREE.Material };
   sway: Node;
+  /** Only at Christmas. */
+  hat?: { geometry: THREE.BufferGeometry; material: THREE.Material };
 }
 
 export function makeMouseArt(assets: Assets, look: Materials, q: Quality): MouseArt {
@@ -165,7 +168,7 @@ export function makeMouseArt(assets: Assets, look: Materials, q: Quality): Mouse
     m.castShadow = m.receiveShadow = true;
     biscuit.add(m);
   }
-  return { coat, shells, bones: assets.mouse.bones, parts: assets.mouse.parts, biscuit, whiskers: whiskerGeometry(), mats: { undercoat, fur, skin, ear, claw, eye, lid, nose, whisker, tail }, sway };
+  return { coat, shells, bones: assets.mouse.bones, parts: assets.mouse.parts, biscuit, whiskers: whiskerGeometry(), mats: { undercoat, fur, skin, ear, claw, eye, lid, nose, whisker, tail }, sway, ...(assets.props.mousehat ? { hat: { geometry: assets.props.mousehat[0]!.geometry, material: hatLook(maps, sway) } } : {}) };
 }
 
 function whiskerGeometry(): THREE.BufferGeometry {
@@ -275,6 +278,7 @@ export class MouseBody {
     nose.position.set(0.312, 0.043, 0);
     nose.scale.set(0.017, 0.016, 0.021);
     solid(art.whiskers, art.mats.whisker, this.face).castShadow = false;
+    if (art.hat) solid(art.hat.geometry, art.hat.material, this.face);
 
     const g = new THREE.BufferGeometry();
     const n = RINGS * (ROUND + 1);

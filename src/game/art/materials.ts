@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import type { Textures } from './assets.ts';
 import { makeExtras } from './extras.ts';
+import { festiveMaterials, snowed } from './festive.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
 
@@ -36,10 +37,20 @@ export interface Materials {
 /** A lantern gets its own set, so it can glow and fade by itself. */
 export interface LanternLook { materials: Record<string, THREE.Material>; lit: Node; fade: Node }
 
-export function makeMaterials(maps: Textures): Materials {
+/** `festive` lays snow on the roofs and adds what the Christmas decorations are made of. */
+export function makeMaterials(maps: Textures, festive = false): Materials {
   const tint = attribute('color', 'vec3');
-  const std = (set: { color: Node; roughness: Node; normal?: Node; metal?: Node; ao?: Node }): THREE.MeshStandardNodeMaterial => {
+  /** `snow` is how easily snow settles on it, if there is any. */
+  const std = (set: { color: Node; roughness: Node; normal?: Node; metal?: Node; ao?: Node; snow?: number }): THREE.MeshStandardNodeMaterial => {
     const m = new THREE.MeshStandardNodeMaterial();
+    if (festive && set.snow) {
+      const { cover, color } = snowed(maps, set.snow);
+      m.colorNode = mix(set.color, color, cover);
+      m.roughnessNode = mix(set.roughness, 0.9, cover);
+      if (set.normal) m.normalNode = normalize(mix(set.normal, normalView, cover.mul(0.8)));
+      if (set.ao) m.aoNode = mix(set.ao, 1, cover);
+      return m;
+    }
     m.colorNode = set.color;
     m.roughnessNode = set.roughness;
     if (set.normal) m.normalNode = set.normal;
@@ -68,7 +79,9 @@ export function makeMaterials(maps: Textures): Materials {
   const waffleColor = mix(mix(golden, toasted, browned), mix(pale, toasted, sides), tint.y.mul(0.8)).mul(mix(0.84, 1.08, crust.g)).mul(mix(0.92, 1.05, crustFine.g));
   // Icing sugar settles on whatever faces up.
   const flecks = max(smoothstep(0.7, 0.84, map('crumb_m', wst.mul(3.1)).r).mul(0.9), smoothstep(0.74, 0.9, map('crumb_m', wst.mul(1.3).add(0.3)).r));
-  const dust = flecks.mul(smoothstep(0.38, 0.66, map('fog', wst.mul(0.06)).r)).mul(smoothstep(0.6, 0.95, up));
+  const icing = flecks.mul(smoothstep(0.38, 0.66, map('fog', wst.mul(0.06)).r)).mul(smoothstep(0.6, 0.95, up));
+  // Snow stays on the outer rim only. The road itself has to stay easy to read, and so do the sugar crystals.
+  const dust = festive ? max(icing, snowed(maps, 0.42).cover.mul(smoothstep(0.25, 0.7, tint.y))) : icing;
   const butter = smoothstep(0.52, 0.74, map('fog', wst.mul(0.09).add(0.21)).g).mul(smoothstep(0.3, 0.9, height));
   const waffle = new THREE.MeshSSSNodeMaterial();
   waffle.colorNode = mix(waffleColor, vec3(0.9, 0.87, 0.82), dust.mul(0.8));
@@ -126,7 +139,7 @@ export function makeMaterials(maps: Textures): Materials {
     // Overnight damp: smooth faces glint, moss does not.
     roughness: mix(mix(0.62, 0.9, sm.r.mul(0.5).add(soot.mul(0.5))), 0.96, stain),
     normal: relief(map('slate_n', sst), sst, mix(0.5, 1, stain)),
-    ao: mix(0.55, 1, tint.y).mul(mix(0.7, 1, sm.g)),
+    ao: mix(0.55, 1, tint.y).mul(mix(0.7, 1, sm.g)), snow: 0.24,
   });
 
   const bst = uv();
@@ -139,22 +152,22 @@ export function makeMaterials(maps: Textures): Materials {
     color: mix(stockBrick.mul(tint.x.mul(0.8).add(0.45)).mul(mix(0.65, 1.25, stone.r)), vec3(0.032, 0.029, 0.03), grime),
     roughness: float(0.86).add(stone.r.mul(0.1)),
     normal: relief(map('stone_n', bst), bst, float(1.2)),
-    ao: mix(0.65, 1, stone.g),
+    ao: mix(0.65, 1, stone.g), snow: -0.12,
   });
   const mortar = std({
     color: mix(vec3(0.27, 0.24, 0.2), vec3(0.1, 0.092, 0.085), clamp(grime.mul(0.75), 0, 1)).mul(mix(0.6, 1.2, stone.r)),
-    roughness: float(0.95), normal: relief(map('stone_n', bst.mul(1.6)), bst, float(1.4)), ao: stone.g.mul(0.5).add(0.45),
+    roughness: float(0.95), normal: relief(map('stone_n', bst.mul(1.6)), bst, float(1.4)), ao: stone.g.mul(0.5).add(0.45), snow: 0.45,
   });
   // Pots: fired clay with soot at the lip, pale bloom where rain has dried and a little lichen.
   const potTop = smoothstep(9, 17, positionGeometry.y.sub(28));
   const bloomed = smoothstep(0.5, 0.8, map('fog', vec2(bst.x.mul(0.5), bst.y.mul(0.21))).r);
   const pot = std({
     color: mix(mix(vec3(0.56, 0.155, 0.043), vec3(0.52, 0.28, 0.15), bloomed.mul(0.45)).mul(tint.x.mul(0.5).add(0.55)).mul(mix(0.7, 1.18, stone.r)), vec3(0.05, 0.036, 0.03), clamp(potTop.mul(0.6).add(stone.b.sub(0.5).mul(0.7)).add(tint.y.sub(0.5).mul(0.2)), 0, 0.85)),
-    roughness: float(0.8), normal: relief(map('stone_n', bst.mul(2)), bst, float(0.42)), ao: mix(0.7, 1, stone.g),
+    roughness: float(0.8), normal: relief(map('stone_n', bst.mul(2)), bst, float(0.42)), ao: mix(0.7, 1, stone.g), snow: 0.4,
   });
   const ridge = std({
     color: mix(vec3(0.125, 0.052, 0.03), vec3(0.055, 0.04, 0.036), own).mul(mix(0.55, 1.3, stone.r)).mul(mix(0.6, 1.1, soot)).mul(mossy.mul(-0.4).add(1)).add(vec3(0.1, 0.095, 0.012).mul(mossy.mul(0.8))),
-    roughness: float(0.82), normal: relief(map('stone_n', bst.mul(1.7)), bst, float(0.55)), ao: mix(0.6, 1, stone.g),
+    roughness: float(0.82), normal: relief(map('stone_n', bst.mul(1.7)), bst, float(0.55)), ao: mix(0.6, 1, stone.g), snow: 0.3,
   });
   const wm = map('wall_m', bst);
   const house = varying(hash(seed.add(17.1)));
@@ -169,9 +182,9 @@ export function makeMaterials(maps: Textures): Materials {
   const lines = smoothstep(0, 0.12, lap).mul(smoothstep(0, 0.06, min(fract(fst.x.add(shift)), fract(fst.x.add(shift)).oneMinus())));
   const farslate = std({
     color: mix(vec3(0.08, 0.084, 0.095), vec3(0.15, 0.14, 0.15), each).mul(lines.mul(0.6).add(0.4)).mul(mix(0.6, 1.2, map('fog', positionWorld.xz.mul(0.013)).r)),
-    roughness: mix(0.45, 0.8, each), normal: relief(map('slate_n', bst.mul(3)), bst, float(0.7)),
+    roughness: mix(0.45, 0.8, each), normal: relief(map('slate_n', bst.mul(3)), bst, float(0.7)), snow: 0.4,
   });
-  const plain = std({ color: mix(vec3(0.34, 0.33, 0.3), vec3(0.13, 0.12, 0.11), stone.b), roughness: float(0.85), normal: relief(map('stone_n', bst.mul(2)), bst, float(0.9)) });
+  const plain = std({ color: mix(vec3(0.34, 0.33, 0.3), vec3(0.13, 0.12, 0.11), stone.b), roughness: float(0.85), normal: relief(map('stone_n', bst.mul(2)), bst, float(0.9)), snow: 0.4 });
   const white = std({ color: mix(vec3(0.62, 0.6, 0.55), vec3(0.3, 0.28, 0.25), stone.b.mul(0.8)), roughness: float(0.6) });
   const pane = std({ color: vec3(0.012, 0.015, 0.02), roughness: float(0.09) });
   const awake = hash(floor(positionGeometry.z.div(26)).add(floor(positionGeometry.y.div(40)).mul(31)).add(house.mul(977)));
@@ -231,7 +244,7 @@ export function makeMaterials(maps: Textures): Materials {
 
   return {
     waffle, cocoa, cream, crumbs, sugar, dew,
-    named: { ...makeExtras(maps), slate, brick, mortar, pot, ridge, wall, farslate, stone: plain, white, pane, metal, soot: sootMat, wood, twine, crumbs, feather: featherMat, quill, ticket, moss: mossMat, cocoa, cream },
+    named: { ...makeExtras(maps, festive), ...(festive ? festiveMaterials(maps) : {}), slate, brick, mortar, pot, ridge, wall, farslate, stone: plain, white, pane, metal, soot: sootMat, wood, twine, crumbs, feather: featherMat, quill, ticket, moss: mossMat, cocoa, cream },
   };
 }
 

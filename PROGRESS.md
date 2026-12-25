@@ -1,7 +1,7 @@
 # Progress
 
 ## Now
-**M3, level 1 "Bakery window sill", is built from start to finish with sound, and is waiting for a person to play it.** M1's riding numbers are still locked (`tests/locked.test.ts`), and M2's look is the bar.
+**M3, level 1 "Bakery window sill", is built from start to finish with sound, and is waiting for a person to play it.** Level 1 is now dressed for Christmas; `?plain` shows the approved look without it. M1's riding numbers are still locked (`tests/locked.test.ts`), and M2's look is the bar.
 
 ## Next
 M4 (level 2 and biting), but only once level 1 has been played and approved.
@@ -16,7 +16,7 @@ M4 (level 2 and biting), but only once level 1 has been played and approved.
 | `node tools/compare.ts <round>` | Our pictures beside the reference photos |
 | `node tools/budget.ts` | Draw calls and triangles in view along level 1 |
 | `node tools/listen.ts <folder>` | Renders the sound of a whole ride to files and measures how loud each part is |
-| `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `sill.py`, `textures.py`) |
+| `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `sill.py`, `festive.py`, `textures.py`) |
 | `node tools/pack.ts` | Compresses models and textures into `public/` |
 | `node tools/botrun.ts sill 20 [greedy]` | 20 bot runs of level 1, or steering for crystals |
 | `node tools/playcheck.ts` | Real key, touch and gamepad events in Chrome (needs `npm run dev`) |
@@ -24,7 +24,7 @@ M4 (level 2 and biting), but only once level 1 has been played and approved.
 | `node tools/perf.ts` | Frame times for a whole level, with every hitch and where it happened. Run it with nothing else going |
 | `node tools/clumsy.ts` | A key-masher, to check falls are always shown first |
 
-Page options: level 1 is the default, `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
+Page options: level 1 is the default, `?plain` (level 1 without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
 
 ## Decisions
 Agreed changes to the spec:
@@ -59,6 +59,15 @@ Chosen for M3:
 - Distant roofs, stacks, slates and road swap to light versions. Everything is drawn once before the ride starts, or the first sight of each new roof froze the game for up to 230 ms.
 - The usual bot foresees its own delay perfectly, so it only proves a level can be done. The `novice` bot cannot. It showed that one bend near the end caused most beginners' falls, so that bend and the S-bend are now wider and gentler.
 - Not built yet, as the spec puts them later: medals and ghosts (M5), bite marks in the rolling sound (M4).
+
+Chosen for Christmas (asked for after M3):
+- Only the look of level 1 changes. The track, the riding and the sound are the same. The M1 track and M2 corner are not decorated.
+- Everything is made by `art/blender/festive.py` and `src/game/art/festive.ts`, with one shared material, so each kind of decoration is one draw.
+- Decorations switch to light far versions one by one (`Scatter.crowd`), not by block, and are dropped once well behind the rider.
+- No lights hang across a gap, where they would hide the hop. Snow stays off the middle of the road so the sugar crystals still show.
+- Moss, dew and towels are left out at Christmas. They would be under snow, and that pays for the decorations.
+- Busiest view: 299 draws (limit 300) and 1.40 million triangles (limit 1.5 million). There is no room for more draws at the start of the level without removing something.
+- Evidence is in `evidence/christmas`.
 
 ## M3 measurements
 - Mac mini, Apple M6, Chrome without a window, High at 2560x1440, whole level: 60 fps, worst 1% 16.8 ms, longest frame 17 ms. With Chrome's cap off: 129 fps. WebGL 2 and Low at 1080p, first 20 s: 60 fps, no hitches. See `evidence/m3/perf.txt`.

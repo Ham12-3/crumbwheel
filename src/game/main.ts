@@ -43,9 +43,11 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.info.autoReset = false;
 await renderer.init();
 
+/** Level 1 is dressed for Christmas. ?plain shows it without. */
+const festive = trackId === 'sill' && !query.has('plain');
 const quality = pickQuality(query.get('quality'));
-const assets = await loadAssets(renderer);
-const looks = makeMaterials(assets.textures);
+const assets = await loadAssets(renderer, festive);
+const looks = makeMaterials(assets.textures, festive);
 const light = makeLight(assets.textures, quality);
 const scene = new THREE.Scene();
 scene.add(light.dome, light.sun, light.sun.target);
@@ -54,7 +56,7 @@ light.bake(renderer, scene);
 
 /** ?upto=light|materials|detail shows the picture as it was after each step of building it. */
 const upto = query.get('upto') ?? 'effects';
-const stages = { detail: upto === 'detail' || upto === 'effects', effects: upto === 'effects' };
+const stages = { detail: upto === 'detail' || upto === 'effects', effects: upto === 'effects', festive };
 const world = trackId === 'corner' || trackId === 'sill' ? buildRooftops(track, places[trackId], assets, looks, stages) : buildWorld(track);
 const mouseArt = makeMouseArt(assets, looks, quality);
 const rig = new MouseRig(mouseArt);
@@ -203,7 +205,7 @@ const panel = new DebugPanel({
   setReducedMotion,
 });
 const sound = new Sound();
-const hud = new Hud({ run, sound, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion });
+const hud = new Hud({ run, sound, festive, again: () => run.restart(), reducedMotion: () => view.reducedMotion, setReducedMotion });
 
 let previous = 0;
 let debt = 0;

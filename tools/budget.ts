@@ -1,6 +1,6 @@
 /** Counts what is in view along level 1, without the extra passes for shadows and contact shade. Usage: node tools/budget.ts [detail] */
 import { wait, withChrome } from './chrome.ts';
-const shots = ['sillStart', 'firstBend', 'crack', 'parapet', 'descent', 'bigGap', 'sWay', 'alley', 'lastGap', 'finishAhead', 'corner', 'overlook'];
+const shots = ['spawn', 'sillWindow', 'theEnd', 'sillStart', 'firstBend', 'crack', 'parapet', 'descent', 'bigGap', 'sWay', 'alley', 'lastGap', 'finishAhead', 'corner', 'overlook'];
 const lots = [0, 1, 2].map((n) => shots.filter((_, i) => i % 3 === n));
 await Promise.all(lots.map((lot) => withChrome(async (page) => {
   for (const shot of lot) {

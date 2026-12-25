@@ -80,6 +80,12 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
     k.stage(mark(k, 'gap', -3));
     portrait(k, [3.2, 1.9, 3.2], [3.6, -0.3, 0], 46);
   },
+  theEnd: (k) => rideFrom(k, mark(k, 'finish', 1), 1),
+  // Christmas things, close to.
+  waving: (k) => (k.stage(mark(k, 'parapet')), portrait(k, [32, 6, 14], [52, 3.5, 27], 34)),
+  hatClose: (k) => (rideFrom(k, 34, 0.5), portrait(k, [-0.75, 2.15, 0.95], [0.08, 1.92, 0], 32)),
+  bootsUp: (k) => (k.stage(mark(k, 'gap')), portrait(k, [20, 12, 14], [45, 18, 29], 34)),
+  swagClose: (k) => (rideFrom(k, 34, 0.5), portrait(k, [-1.5, 1.7, 0.4], [3.5, 0.7, -2.6], 44)),
   bakery: (k) => (k.stage(8), portrait(k, [-2, 3.4, -1.6], [9, 4.5, 9], 50)),
   // The grey M1 track.
   start: (k) => rideFrom(k, 3, 0.6),

@@ -12,6 +12,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
 export interface HudHooks {
   run: Run;
   sound: Sound;
+  festive: boolean;
   again: () => void;
   reducedMotion: () => boolean;
   setReducedMotion: (on: boolean) => void;
@@ -116,7 +117,7 @@ export class Hud {
       const falls = run.falls.length;
       const again = matchMedia('(pointer: coarse)').matches ? 'Tap to ride again' : 'Hop to ride again';
       const lines = [clockText(t), ...(total ? [`${run.crystals.size} of ${total} sugar crystals`] : []), falls === 0 ? 'No falls' : falls === 1 ? '1 fall' : `${falls} falls`];
-      this.card.replaceChildren(make('strong', { textContent: lines[0]! }), ...lines.slice(1).map((l) => make('span', { textContent: l })), make('em', { textContent: again }));
+      this.card.replaceChildren(...(this.hooks.festive ? [make('span', { textContent: 'Merry Christmas!' })] : []), make('strong', { textContent: lines[0]! }), ...lines.slice(1).map((l) => make('span', { textContent: l })), make('em', { textContent: again }));
     }
     this.card.hidden = !show;
   }

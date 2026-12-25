@@ -1,6 +1,7 @@
 /** Surfaces for level 1's own things: the bakery, clay roofs, paper, sugar and lost odds and ends. */
 import * as THREE from 'three/webgpu';
 import type { Textures } from './assets.ts';
+import { snowed } from './festive.ts';
 import { relief } from './materials.ts';
 import { T } from './tsl.ts';
 import type { Node } from './tsl.ts';
@@ -12,18 +13,19 @@ const {
 /** The bulb hanging in the bakery, in the bakery's own space. Must match art/blender/sill.py. */
 const BULB = vec3(14, 25, 14.9);
 
-export function makeExtras(maps: Textures): Record<string, THREE.Material> {
+export function makeExtras(maps: Textures, festive = false): Record<string, THREE.Material> {
   const tint = attribute('color', 'vec3');
   const seed = attribute('seed', 'float');
   const own = varying(hash(seed.add(5.3)));
   const own2 = varying(hash(seed.add(47.9)));
   const own3 = varying(hash(seed.add(211.7)));
   const map = (name: keyof Textures, st: Node): Node => texture(maps[name], st);
-  const std = (set: { color: Node; roughness: Node | number; normal?: Node; metal?: number | Node; ao?: Node; emissive?: Node }): THREE.MeshStandardNodeMaterial => {
+  const std = (set: { color: Node; roughness: Node | number; normal?: Node; metal?: number | Node; ao?: Node; emissive?: Node; snow?: number }): THREE.MeshStandardNodeMaterial => {
     const m = new THREE.MeshStandardNodeMaterial();
-    m.colorNode = set.color;
-    m.roughnessNode = float(set.roughness);
-    if (set.normal) m.normalNode = set.normal;
+    const snow = festive && set.snow ? snowed(maps, set.snow) : null;
+    m.colorNode = snow ? mix(set.color, snow.color, snow.cover) : set.color;
+    m.roughnessNode = snow ? mix(float(set.roughness), 0.9, snow.cover) : float(set.roughness);
+    if (set.normal) m.normalNode = snow ? normalize(mix(set.normal, normalView, snow.cover.mul(0.8))) : set.normal;
     if (set.metal !== undefined) m.metalnessNode = float(set.metal);
     if (set.ao) m.aoNode = set.ao;
     if (set.emissive) m.emissiveNode = set.emissive;
@@ -51,7 +53,7 @@ export function makeExtras(maps: Textures): Record<string, THREE.Material> {
   const grime = clamp(damp.sub(0.42).mul(1.3).add(own2.mul(own2).mul(0.55)), 0, 0.85);
   const brickOne = std({
     color: mix(fired.mul(own2.mul(0.45).add(0.65)).mul(mix(0.65, 1.25, stone.r)), vec3(0.04, 0.035, 0.034), grime),
-    roughness: float(0.86).add(stone.r.mul(0.1)), normal: relief(map('stone_n', bst), bst, float(0.75)), ao: mix(0.65, 1, stone.g),
+    roughness: float(0.86).add(stone.r.mul(0.1)), normal: relief(map('stone_n', bst), bst, float(0.75)), ao: mix(0.65, 1, stone.g), snow: -0.12,
   });
 
   // --- Clay tiles: weathered orange, sooty, with lichen on the older ones.
@@ -63,10 +65,10 @@ export function makeExtras(maps: Textures): Record<string, THREE.Material> {
     color: mix(
       mix(vec3(0.3, 0.092, 0.036), vec3(0.17, 0.062, 0.036), own).mul(own2.mul(0.7).add(0.6)).mul(mix(0.6, 1.25, ts.r)).mul(mix(0.35, 1, smoothstep(0, 0.4, tint.y))).mul(mix(0.55, 1.1, map('fog', positionWorld.xz.mul(0.021)).r)),
       vec3(0.3, 0.29, 0.2), lichen.mul(0.45)).mul(under),
-    roughness: float(0.84), normal: relief(map('stone_n', tst.mul(1.4)), tst, float(0.8)), ao: mix(0.6, 1, ts.g),
+    roughness: float(0.84), normal: relief(map('stone_n', tst.mul(1.4)), tst, float(0.8)), ao: mix(0.6, 1, ts.g), snow: 0.24,
   });
   const lst = uv();
-  const lead = std({ color: mix(vec3(0.11, 0.12, 0.135), vec3(0.22, 0.225, 0.23), map('stone_m', lst.mul(0.6)).r), roughness: 0.55, metal: 0.4, normal: relief(map('stone_n', lst.mul(0.5)), lst, float(0.35)) });
+  const lead = std({ color: mix(vec3(0.11, 0.12, 0.135), vec3(0.22, 0.225, 0.23), map('stone_m', lst.mul(0.6)).r), roughness: 0.55, metal: 0.4, normal: relief(map('stone_n', lst.mul(0.5)), lst, float(0.35)), snow: 0.35 });
 
   // --- Old gloss paint, dark bakery green, chipped to the undercoat at the corners.
   const pst = positionGeometry.xy.add(positionGeometry.zy).mul(0.11);
@@ -149,7 +151,7 @@ export function makeExtras(maps: Textures): Record<string, THREE.Material> {
   const soot = smoothstep(0.45, 0.8, map('fog', sst.mul(0.6)).g.add(lime.b.sub(0.5).mul(0.5)));
   const sillstone = std({
     color: mix(vec3(0.5, 0.385, 0.255), vec3(0.17, 0.135, 0.1), soot.mul(0.75)).mul(mix(0.65, 1.2, lime.r)),
-    roughness: 0.93, normal: relief(map('stone_n', sst), sst, float(1.1)), ao: mix(0.6, 1, lime.g),
+    roughness: 0.93, normal: relief(map('stone_n', sst), sst, float(1.1)), ao: mix(0.6, 1, lime.g), snow: 0.4,
   });
 
   return { sillstone, brickOne, tile, lead, paint, plaster, bakewood, loaf, bulb, shopglass, glowpane, paper, cloth, leaf, crystal, pearl, brass, china, bird };

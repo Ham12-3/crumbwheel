@@ -6,6 +6,7 @@ import type { Track } from '../../sim/track.ts';
 import type { World } from '../world.ts';
 import type { Assets } from './assets.ts';
 import { makeSmoke } from './extras.ts';
+import { decorate, makeSnowfall } from './festive.ts';
 import { FOG_TOP, air, fogRipple, sunDir } from './light.ts';
 import { lanternLook } from './materials.ts';
 import type { Materials } from './materials.ts';
@@ -20,7 +21,7 @@ const PITCH = (37 * Math.PI) / 180;
 const EAVES = 73;
 type Turn = [number, number, number];
 
-export interface Stage { detail: boolean; effects: boolean }
+export interface Stage { detail: boolean; effects: boolean; /** Dress it for Christmas. */ festive?: boolean }
 
 export function buildRooftops(track: Track, place: Place, assets: Assets, mats: Materials, stage: Stage): World {
   const group = new THREE.Group();
@@ -114,7 +115,8 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
     block('soot', [a, y, 0, b, y, 0, b, y - drop, out, a, y - drop, out, b, y - drop, -out, a, y - drop, -out], [0, 3, 2, 0, 2, 1, 0, 1, 4, 0, 4, 5]);
   };
   place.houses.forEach(cover);
-  field.add(['moss0', 'moss1'], mosses, { cast: true, far: null, within: 34 });
+  // Under snow there is no moss to see, and what it cost pays for the decorations.
+  if (!stage.festive) field.add(['moss0', 'moss1'], mosses, { cast: true, far: null, within: 34 });
   field.add('ridge', ridges, { cast: true, material: mats.named.ridge!, far: 'ridgeFar', within: 40 });
 
   // --- Party walls: rendered sides, coping stones laid down each slope.
@@ -285,7 +287,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
     rope.castShadow = true;
     group.add(rope);
     const height = (x: number): number => w.y - 1.6 * (1 - ((2 * (x - w.from)) / (w.to - w.from) - 1) ** 2);
-    field.add('towel', w.towels.map((x) => at(x, height(x) + 0.1, w.z, [0, 0, (height(x + 5) - height(x - 5)) / 10])), { cast: true });
+    if (!stage.festive) field.add('towel', w.towels.map((x) => at(x, height(x) + 0.1, w.z, [0, 0, (height(x + 5) - height(x - 5)) / 10])), { cast: true });
     field.add('peg', w.towels.flatMap((x) => [-6.4, 0, 6.4].map((d) => at(x + d, height(x + d) - 0.55, w.z - 0.1, [0, 0, -Math.PI / 2], 1.5))));
   }
   const legs = new THREE.InstancedMesh(stick, mats.named.wood!, sticks.length);
@@ -298,7 +300,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
     .applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(k % 2 ? 0.75 : -0.75, k > 2 ? 1.2 : 0, 0)).setPosition(0, (k - 2) * 0.028, 0)));
   field.give('lash', [{ geometry: complete(mergeGeometries(turns)), material: 'twine' }]);
   field.give('lashFar', [{ geometry: complete(new THREE.CylinderGeometry(0.115, 0.115, 0.2, 7, 1, true)), material: 'twine' }]);
-  field.add('lash', knots, { cast: true, far: 'lashFar', within: 7 });
+  field.crowd('lash', 'lashFar', knots, { cast: true, within: 22 });
 
   // --- Lanterns.
   /** Knots, wire, wick and rims: too small to see from far away. */
@@ -347,7 +349,9 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
   const candle = new THREE.PointLight(0xff9a45, 0, 9, 2);
   group.add(candle);
 
-  if (stage.detail) dress(track, place, mats, field, at, rng);
+  if (stage.detail) dress(track, place, mats, field, at, rng, !stage.festive);
+  const festive = stage.festive ? decorate(track, place, assets, mats.named, field, group, at) : null;
+  if (festive && stage.effects) group.add(makeSnowfall(assets.textures, 1500));
   const fogSheets = stage.effects ? makeFogSea(assets) : [];
   fogSheets.forEach((m) => group.add(m));
   if (stage.effects) group.add(makeMotes());
@@ -362,6 +366,7 @@ export function buildRooftops(track: Track, place: Place, assets: Assets, mats: 
         f.flock.position.z = f.z - gone * Math.sin(0.35);
       });
       field.update(eye.set(x, y, z));
+      festive?.update(dt, eye);
       for (const t of trinkets) {
         const near = t.at.distanceTo(eye) < 65;
         if (t.parts[0]?.visible !== near) for (const m of t.parts) m.visible = near;
@@ -380,6 +385,7 @@ function dress(
   track: Track, place: Place, mats: Materials, field: Scatter,
   at: (x: number, y: number, z: number, turn?: [number, number, number], scale?: number | [number, number, number]) => THREE.Matrix4,
   rng: () => number,
+  damp: boolean,
 ): void {
   const span = (a: number, b: number): number => a + (b - a) * rng();
   const spin = (): [number, number, number] => [span(0, 6), span(0, 6), span(0, 6)];
@@ -408,12 +414,12 @@ function dress(
     const size = span(0.007, 0.0135);
     grains.push(at(p.x, p.y + (onRidge ? 0.008 : -0.2) + size, p.z, spin(), size));
   }
-  crumbs.forEach((m, i) => field.add(`crumb${i}`, m, { cast: true, material: mats.crumbs, far: null, within: 26 }));
+  crumbs.forEach((m, i) => field.add(`crumb${i}`, m, { cast: true, material: mats.crumbs, far: null, within: 20 }));
   const loose = (name: string, g: THREE.BufferGeometry, material: THREE.Material, list: THREE.Matrix4[], within: number, layer?: number): void => {
     field.give(name, [{ geometry: complete(g), material: name }]);
     field.add(name, list, { material, far: null, within, ...(layer ? { layer } : {}) });
   };
-  loose('grain', new THREE.BoxGeometry(1.6, 1.6, 1.6), mats.sugar, grains, 20);
+  loose('grain', new THREE.BoxGeometry(1.6, 1.6, 1.6), mats.sugar, grains, 14);
   // Dew beads on the ridge tiles, wherever the road runs close enough to see them.
   const dew: THREE.Matrix4[] = [];
   for (const house of place.houses) for (let x = house.from; x < house.to; x += 0.062) {
@@ -423,12 +429,12 @@ function dress(
     const size = 0.02 + 0.055 * rng() ** 2;
     dew.push(at(x, house.ridge - 0.08 + (Math.cos(a) - 1) * 3.05 * 1.25 + 3.05 * 0.16 + 0.015, Math.sin(a) * 3.05 * 1.12, [a, 0, 0], [size, size * 0.6, size]));
   }
-  loose('drop', new THREE.SphereGeometry(1, 8, 5), mats.dew, dew, 14, NO_AO_LAYER);
+  if (damp) loose('drop', new THREE.SphereGeometry(1, 8, 5), mats.dew, dew, 14, NO_AO_LAYER);
 
   for (const { name, s, e, y = 0, turn = [0, 0, 0], scale = 1 } of place.lost) {
     const q = track.at(s);
     const p = track.point(s, e);
-    field.add(name, [at(p.x, p.y + y, p.z, [turn[0], turn[1] - q.heading, turn[2] + Math.atan(q.grade)], scale)], { cast: true, far: null, within: 40 });
+    field.add(name, [at(p.x, p.y + y, p.z, [turn[0], turn[1] - q.heading, turn[2] + Math.atan(q.grade)], scale)], { cast: true, far: null, within: 28 });
   }
   // The feather has come to rest on the ridge tiles, on the shady side.
   field.add('feather', [at(...place.feather, [0.62, -0.32, -0.03], 1.1)], { cast: true });

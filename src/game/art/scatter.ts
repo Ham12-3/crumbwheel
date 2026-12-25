@@ -4,8 +4,12 @@ import type { Prop } from './assets.ts';
 
 /** Block size in units. */
 const CELL = 48;
+/** How far behind the rider a crowd still shows: past the camera, with room for shadows. */
+const BEHIND = 26;
 
 interface Block { ball: THREE.Sphere; reach: number[]; sets: THREE.Object3D[][]; shown: number }
+const BALL = new THREE.Sphere();
+interface Crowd { list: { m: THREE.Matrix4; seed: number }[]; sets: THREE.InstancedMesh[]; within: number; last: THREE.Vector3 }
 export interface ScatterOptions {
   cast?: boolean;
   material?: THREE.Material;
@@ -42,6 +46,7 @@ export function seeded(g: THREE.BufferGeometry, seeds: Float32Array): THREE.Buff
 export class Scatter {
   readonly group = new THREE.Group();
   private readonly blocks = new Array<Block>();
+  private readonly crowds = new Array<Crowd>();
   private readonly props: Record<string, Prop>;
   private readonly named: Record<string, THREE.Material>;
   private count = 0;
@@ -88,7 +93,47 @@ export class Scatter {
     this.blocks.push({ ball, reach, sets: lists, shown: -1 });
   }
 
+  /**
+   * For things strung along the whole level. Each one is near or far by itself, and whatever is well behind the rider is left out,
+   * so a kind never costs more than two draws however many there are. `at` runs along x, as the road does.
+   */
+  crowd(name: string, far: string, items: THREE.Matrix4[], options: { cast?: boolean; within: number }): void {
+    if (!items.length) return;
+    const list = items.map((m) => ({ m, seed: this.count++ % 60000 }));
+    const make = (n: string): THREE.InstancedMesh => {
+      const made = this.meshes(this.props[n]!, list, { cast: options.cast ?? false });
+      if (made.length !== 1) throw new Error(`a crowd model needs exactly one material, and ${n} has ${made.length}`);
+      return made[0]!;
+    };
+    const sets: [THREE.InstancedMesh, THREE.InstancedMesh] = [make(name), make(far)];
+    this.group.add(...sets);
+    this.crowds.push({ list, sets, within: options.within, last: new THREE.Vector3(Infinity) });
+  }
+
+  private sort(c: Crowd, at: THREE.Vector3): void {
+    if (c.last.distanceToSquared(at) < 4) return;
+    c.last.copy(at);
+    const n = [0, 0];
+    for (const mesh of c.sets) mesh.boundingSphere!.makeEmpty();
+    for (const { m, seed } of c.list) {
+      const [x, y, z] = [m.elements[12]!, m.elements[13]!, m.elements[14]!];
+      if (x < at.x - BEHIND) continue;
+      const k = Math.hypot(x - at.x, y - at.y, z - at.z) < c.within ? 0 : 1;
+      c.sets[k]!.setMatrixAt(n[k]!, m);
+      // So that a set with nothing on screen costs nothing.
+      c.sets[k]!.boundingSphere!.union(BALL.copy(c.sets[k]!.geometry.boundingSphere!).applyMatrix4(m));
+      (c.sets[k]!.geometry.getAttribute('seed').array as Float32Array)[n[k]!++] = seed;
+    }
+    c.sets.forEach((mesh, k) => {
+      mesh.count = n[k]!;
+      mesh.visible = n[k]! > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.geometry.getAttribute('seed').needsUpdate = true;
+    });
+  }
+
   update(at: THREE.Vector3): void {
+    for (const c of this.crowds) this.sort(c, at);
     for (const b of this.blocks) {
       const d = b.ball.distanceToPoint(at);
       // A little slack, so a block on the line does not flicker between two versions.
