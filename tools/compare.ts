@@ -8,11 +8,12 @@ const SUBJECTS: Record<string, [shot: string, ref: string][]> = {
   waffle: [['waffle', '07'], ['waffleEdge', '06']],
   rooftops: [['roofs', '08'], ['slates', '12']],
   fog: [['fog', '11'], ['corner', '10']],
+  gull: [['gullClose&track=chimneys', '14'], ['gullSide&track=chimneys', '15'], ['gullGlide&track=chimneys', '16']],
   close: [['furClose', '04'], ['mossClose', '12'], ['potBase', '08']],
 };
 const [round = '1', ...only] = process.argv.slice(2);
 const refs = readdirSync('refs');
-const out = 'evidence/m2/compare';
+const out = Number(round) > 8 ? 'evidence/m4/compare' : 'evidence/m2/compare';
 mkdirSync(out, { recursive: true });
 const data = (b: Buffer): string => `data:image/jpeg;base64,${b.toString('base64')}`;
 const names = Object.keys(SUBJECTS).filter((n) => !only.length || only.includes(n));

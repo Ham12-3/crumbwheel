@@ -21,7 +21,7 @@ const BOWL_DOWN = 4.15;
 const SPOON_LONG = 2.8;
 const GULL_SIZE = 0.8;
 /** Where the tip of the bill is, on the model. */
-const BILL = new THREE.Vector3(6.6, 0.45, 0);
+const BILL = new THREE.Vector3(6.22, 0.5, 0);
 
 /** Shared by the road (which the shadow crosses) and the gull (which throws it). */
 export interface GullShade { at: Node; dir: Node; dark: Node }
@@ -364,7 +364,7 @@ export function makePerils(track: Track, assets: Assets, looks: Materials, bend:
     gull.add(...solid('gullbody'), jaw);
     jaw.position.set(5.0, 0.62, 0);
     jaw.add(...solid('gulljaw'));
-    crumb.position.set(6.5, 0.36, 0);
+    crumb.position.set(6.1, 0.46, 0);
     crumb.scale.set(0.34, 0.2, 0.3);
     crumb.castShadow = true;
     gull.add(crumb);
@@ -436,7 +436,7 @@ export function makePerils(track: Track, assets: Assets, looks: Materials, bend:
     // The call, then the snap.
     const call = smoothstep(h.call - 0.1, h.call + 0.1, g.t) * (1 - smoothstep(h.call + 0.75, h.call + 0.95, g.t)) * (0.75 + 0.25 * Math.sin(g.t * 26));
     const snap = smoothstep(h.strike - 0.5, h.strike - 0.25, g.t) * (1 - smoothstep(h.strike - 0.04, h.strike + 0.02, g.t));
-    jaw.rotation.z = -0.95 * Math.max(call, snap);
+    jaw.rotation.z = -0.72 * Math.max(call, snap);
     crumb.visible = g.hit && !near;
     // The shadow comes first and alone, sweeping down the road; later it is under the bird.
     const first = clamp(g.t / 1.15, 0, 1);

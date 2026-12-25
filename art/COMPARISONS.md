@@ -71,3 +71,13 @@ What still differs from the photos:
 - Slate is slightly greyer. A stronger change was tried and undone: it fixed the shade but turned sunlit slate brown.
 
 What still differs: slate in deep shade is bluer than photo 12, and photo 12 has more moss in smaller clumps.
+
+## Rounds 9 and 10 (the gull, during M4)
+Pictures are in `evidence/m4/compare`, beside photos 14, 15 and 16.
+- **Round 9**: wings and black, white-spotted tips match; the bill was too long, hooked like a parrot's, and its lower half was all red.
+- Changed: shorter, straighter bill; a yellow rim around the red mouth; smaller gape.
+
+What still differs after round 10:
+- The bill is less orange than photo 15, and the mouth opens less wide.
+- The body and wings are bluer in the shade than photo 14.
+- The neck is smooth and stiff. Photo 15 stretches it and shows ruffled feathers.

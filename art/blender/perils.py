@@ -88,15 +88,17 @@ for s in (-1, 1):
         v = [c0 + n * (h - .015) + (t1 * math.cos(q) + t2 * math.sin(q)) * r for r, h in rings for q in np.arange(seg) / seg * 2 * PI]
         b.add(v, [(i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j) for i in range(3) for j in range(seg)], mat)
 def bill(b, rows, lower, spot):
-    seg = 20
+    seg = 28
     a = np.arange(seg) / seg * 2 * PI
     v = np.concatenate([np.stack([np.full(seg, x), y + np.where(np.sin(a) > 0, np.sin(a) * hu, np.sin(a) * hd), np.cos(a) * w * (1 - .25 * np.abs(np.sin(a)))], 1) for x, y, hu, hd, w in rows])
     n = len(rows)
     f = [(i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j) for i in range(n - 1) for j in range(seg)] + [tuple(range(seg - 1, -1, -1)), tuple((n - 1) * seg + j for j in range(seg))]
-    inside = (np.sin(np.tile(a, n)) > .3) if lower else (np.sin(np.tile(a, n)) < -.3)
+    # Red inside, with a yellow rim all round.
+    turn = np.sin(np.tile(a, n)) * (1 if lower else -1)
+    inside = (turn > .8) & (v[:, 0] < rows[-1][0] - .22)
     red = np.exp(-((v[:, 0] - spot) / .17) ** 2) * (np.abs(np.cos(np.tile(a, n))) > .5) if spot else np.zeros(len(v))
     b.add(v, f, 'bill', np.stack([red, inside.astype(float), step(rows[0][0], rows[-1][0], v[:, 0])], 1))
-bill(b, curve([(4.9, .74, .30, .10, .34), (5.3, .73, .26, .06, .25), (5.8, .70, .22, .05, .18), (6.25, .66, .20, .06, .145), (6.55, .57, .19, .12, .11), (6.70, .42, .14, .12, .06), (6.72, .30, .05, .05, .02)], 22), False, 0)
+bill(b, curve([(4.9, .74, .30, .10, .34), (5.25, .73, .25, .06, .24), (5.6, .72, .22, .05, .175), (5.95, .70, .20, .06, .14), (6.18, .64, .19, .10, .11), (6.31, .54, .14, .12, .065), (6.33, .45, .05, .06, .02)], 22), False, 0)
 body = b.object('gullbody', 4)
 tail_ob = tail.object('tail0')
 out.append(body)
@@ -130,8 +132,8 @@ for o in (tail_ob, body): o.select_set(True)
 bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); body.name = 'gullbody'
 
 b = Builder()  # lower jaw, hinged at the origin (5.0, .62 on the bird)
-bill(b, curve([(-.12, -.02, .05, .20, .29), (.3, .0, .04, .18, .21), (.8, .0, .03, .17, .155), (1.15, .0, .03, .17, .12), (1.45, .02, .03, .08, .06), (1.55, .03, .01, .02, .02)], 18), True, 1.05)
-t = np.linspace(0, 1, 9); b.tube(np.stack([t * 1.05, .06 + .05 * np.sin(t * 3), 0 * t], 1), .07 * (1 - .7 * t ** 3), 8, 'bill', (0, 1, 0))
+bill(b, curve([(-.12, -.02, .05, .20, .29), (.25, .0, .04, .18, .205), (.6, .0, .03, .16, .155), (.85, .0, .03, .165, .12), (1.08, .02, .03, .08, .065), (1.17, .03, .01, .02, .02)], 18), True, .8)
+t = np.linspace(0, 1, 9); b.tube(np.stack([t * .8, .05 + .045 * np.sin(t * 3), 0 * t], 1), .06 * (1 - .7 * t ** 3), 8, 'bill', (0, 1, 0))
 out.append(b.object('gulljaw'))
 
 # The right wing, spread flat: shoulder at the origin, the tip along +z. The shader bends it at the wrist (z = 5).

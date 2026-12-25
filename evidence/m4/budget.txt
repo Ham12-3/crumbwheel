@@ -1,0 +1,44 @@
+== sill
+theEnd       124 draws, 912k triangles in view; 550 draws, 3615k triangles over all passes
+sillWindow   296 draws, 1401k triangles in view; 946 draws, 4775k triangles over all passes
+spawn        299 draws, 1268k triangles in view; 919 draws, 4018k triangles over all passes
+firstBend    295 draws, 1404k triangles in view; 969 draws, 5059k triangles over all passes
+crack        256 draws, 1294k triangles in view; 886 draws, 4958k triangles over all passes
+sillStart    296 draws, 1380k triangles in view; 934 draws, 4571k triangles over all passes
+descent      233 draws, 1270k triangles in view; 828 draws, 4714k triangles over all passes
+bigGap       214 draws, 1204k triangles in view; 789 draws, 4572k triangles over all passes
+parapet      253 draws, 1293k triangles in view; 850 draws, 4572k triangles over all passes
+alley        186 draws, 1090k triangles in view; 718 draws, 4070k triangles over all passes
+lastGap      157 draws, 1095k triangles in view; 657 draws, 4345k triangles over all passes
+sWay         217 draws, 1201k triangles in view; 795 draws, 4367k triangles over all passes
+corner       139 draws, 1073k triangles in view; 547 draws, 3767k triangles over all passes
+finishAhead  134 draws, 1043k triangles in view; 575 draws, 3974k triangles over all passes
+overlook     117 draws, 1044k triangles in view; 510 draws, 3959k triangles over all passes
+== lines
+spawn        282 draws, 1374k triangles in view; 847 draws, 4346k triangles over all passes
+onPlanks     256 draws, 1269k triangles in view; 836 draws, 4752k triangles over all passes
+planksAhead  259 draws, 1291k triangles in view; 844 draws, 4763k triangles over all passes
+spoonAhead   255 draws, 1447k triangles in view; 873 draws, 5284k triangles over all passes
+climbUp      218 draws, 1098k triangles in view; 770 draws, 3895k triangles over all passes
+yardAhead    209 draws, 961k triangles in view; 785 draws, 3621k triangles over all passes
+descent      192 draws, 1149k triangles in view; 743 draws, 4180k triangles over all passes
+twoSpoons    262 draws, 1494k triangles in view; 903 draws, 5510k triangles over all passes
+theEnd       112 draws, 917k triangles in view; 500 draws, 3704k triangles over all passes
+lastRun      163 draws, 1296k triangles in view; 662 draws, 4808k triangles over all passes
+yard         207 draws, 1008k triangles in view; 773 draws, 3714k triangles over all passes
+finishAhead  122 draws, 1028k triangles in view; 517 draws, 3900k triangles over all passes
+== chimneys
+gullCall     262 draws, 1385k triangles in view; 863 draws, 5364k triangles over all passes
+spawn        279 draws, 1392k triangles in view; 822 draws, 4356k triangles over all passes
+gullStrike   261 draws, 1364k triangles in view; 847 draws, 5105k triangles over all passes
+gust         258 draws, 1447k triangles in view; 899 draws, 5480k triangles over all passes
+climbUp      242 draws, 1451k triangles in view; 868 draws, 5425k triangles over all passes
+calm         266 draws, 1474k triangles in view; 907 draws, 5414k triangles over all passes
+bigGap       247 draws, 1386k triangles in view; 882 draws, 5234k triangles over all passes
+onRow        199 draws, 1109k triangles in view; 765 draws, 4463k triangles over all passes
+windRow      208 draws, 1214k triangles in view; 809 draws, 4852k triangles over all passes
+descent      184 draws, 1188k triangles in view; 700 draws, 4527k triangles over all passes
+lastGap      147 draws, 1245k triangles in view; 627 draws, 4945k triangles over all passes
+gullTwo      178 draws, 1408k triangles in view; 691 draws, 5257k triangles over all passes
+finishAhead  119 draws, 998k triangles in view; 534 draws, 4077k triangles over all passes
+theEnd       117 draws, 971k triangles in view; 511 draws, 3782k triangles over all passes

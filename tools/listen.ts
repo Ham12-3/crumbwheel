@@ -15,12 +15,12 @@ await Promise.all(['all', 'effects', 'world', 'music'].map((only) => withChrome(
   const info = await page.js<{ seconds: number; events: string[] }>(`(async () => {
     crumbwheel.renderer.setAnimationLoop(null);
     const [{ Player }, { makeBank }, { Run }, { Bot }, { TRACKS }] = await Promise.all(['/src/audio/player.ts', '/src/audio/sound.ts', '/src/sim/run.ts', '/src/sim/bot.ts', '/src/sim/tracks.ts'].map((u) => import(u)));
-    const seconds = 110, ctx = new OfflineAudioContext(2, seconds * 44100, 44100);
+    const seconds = ${level === 'sill' ? 110 : 130}, ctx = new OfflineAudioContext(2, seconds * 44100, 44100);
     const player = new Player(ctx, await makeBank());
     const volume = { effects: 0.8, world: 0.7, music: 0.6 };
     for (const k in volume) player.buses[k].gain.value = ${JSON.stringify(only)} === 'all' || k === ${JSON.stringify(only)} ? volume[k] ** 2 * 2 : 0;
     const run = new Run(TRACKS[${JSON.stringify(level)}]()), bot = new Bot(3, { greedy: true, ...(${level !== 'sill'} ? { novice: true } : {}) }), events = [];
-    let falls = 0, lamp = run.lantern;
+    let visits = 0, bites = 0, snaps = 0, falls = 0, lamp = run.lantern;
     const push = [[20, 21.6], [48, 49.6]];
     const frame = (t) => {
       for (let i = 0; i < 2; i++) {
@@ -31,6 +31,12 @@ await Promise.all(['all', 'effects', 'world', 'music'].map((only) => withChrome(
       }
       if (run.falls.length > falls) { falls++; events.push('fall ' + t.toFixed(1)); }
       if (run.lantern > lamp) { lamp = run.lantern; events.push('lantern ' + t.toFixed(1)); }
+      const g = run.hazards.gull;
+      if (g.visits > visits) { visits = g.visits; events.push('gull ' + t.toFixed(1)); }
+      if (run.rider.bites.length > bites) events.push('bite ' + t.toFixed(1));
+      bites = run.rider.bites.length;
+      if (run.hazards.snapped > snaps) events.push('snap ' + t.toFixed(1));
+      snaps = run.hazards.snapped;
       if (run.phase === 'finished' && !events.at(-1).startsWith('finish')) events.push('finish ' + t.toFixed(1));
       player.follow(run, t);
     };

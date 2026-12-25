@@ -1,0 +1,18 @@
+
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1633s simulated)
+
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1626s simulated)
+60/60 finished, 80 falls in total, mouse uneasy 25% of the time (5653s simulated)
+falls by place: 40 m ×1, 50 m ×2, 60 m ×3, 70 m ×6, 80 m ×5, 90 m ×4, 110 m ×4, 120 m ×3, 130 m ×2, 140 m ×3, 150 m ×3, 160 m ×1, 170 m ×1, 190 m ×2, 200 m ×3, 210 m ×4, 220 m ×1, 230 m ×1, 240 m ×1, 250 m ×1, 260 m ×3, 280 m ×1, 290 m ×1, 300 m ×3, 310 m ×2, 320 m ×6, 330 m ×5, 340 m ×1, 350 m ×1, 370 m ×1, 390 m ×4, 400 m ×1; 7 rides fell in the first 15 s
+
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1836s simulated)
+
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1834s simulated)
+60/60 finished, 129 falls in total, mouse uneasy 30% of the time (6684s simulated)
+falls by place: 30 m ×1, 40 m ×2, 50 m ×2, 60 m ×3, 70 m ×10, 80 m ×5, 90 m ×4, 100 m ×1, 120 m ×2, 130 m ×6, 140 m ×4, 150 m ×7, 160 m ×7, 170 m ×1, 180 m ×3, 190 m ×2, 200 m ×6, 210 m ×2, 220 m ×1, 230 m ×1, 240 m ×3, 250 m ×2, 270 m ×4, 280 m ×2, 320 m ×4, 330 m ×2, 340 m ×7, 350 m ×3, 360 m ×1, 370 m ×4, 380 m ×1, 390 m ×2, 400 m ×12, 410 m ×2, 420 m ×3, 430 m ×3, 440 m ×3, 450 m ×1; 8 rides fell in the first 15 s
+
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1925s simulated)
+
+20/20 finished, 0 falls in total, mouse uneasy 2% of the time (1920s simulated)
+60/60 finished, 109 falls in total, mouse uneasy 31% of the time (6734s simulated)
+falls by place: 30 m ×3, 40 m ×1, 70 m ×3, 80 m ×1, 90 m ×6, 100 m ×2, 110 m ×2, 120 m ×3, 140 m ×4, 150 m ×7, 160 m ×2, 170 m ×3, 180 m ×3, 200 m ×2, 210 m ×3, 220 m ×3, 230 m ×2, 240 m ×1, 250 m ×3, 270 m ×3, 280 m ×1, 290 m ×3, 300 m ×7, 310 m ×7, 320 m ×1, 330 m ×6, 340 m ×1, 370 m ×2, 380 m ×2, 400 m ×11, 410 m ×1, 420 m ×2, 430 m ×1, 440 m ×1, 450 m ×3, 470 m ×3; 4 rides fell in the first 15 s

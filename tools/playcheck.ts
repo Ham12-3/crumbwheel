@@ -174,4 +174,4 @@ await Promise.all([
   }),
 ]);
 check('no errors or warnings in the console', errors.length === 0, [...new Set(errors)].join(' | ') || 'clean');
-if (failed) process.exitCode = 1;
+process.exit(failed ? 1 : 0);

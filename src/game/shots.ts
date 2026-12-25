@@ -157,8 +157,17 @@ export const SCENES: Record<string, (k: StageKit) => void> = {
     gullAt(k, 0, 2.55);
     portrait(k, [-1.5, 2.4, 7], [2.2, 1.9, -2.5], 60);
   },
+  gullGlide: (k) => {
+    gullAt(k, 0, 1.5);
+    const g = k.perils!.group.children.find((o) => o.name === 'gull')!;
+    const cam = k.view.camera;
+    cam.position.copy(g.position).add({ x: -7, y: -7, z: 12 } as never);
+    cam.lookAt(g.position);
+    cam.fov = 62;
+    cam.updateProjectionMatrix();
+  },
   gullSide: (k) => {
-    gullAt(k, 0, 1.55);
+    gullAt(k, 0, 1.05);
     const g = k.perils!.group.children.find((o) => o.name === 'gull')!;
     const cam = k.view.camera;
     cam.position.copy(g.position).add({ x: -10, y: 4, z: 15 } as never);

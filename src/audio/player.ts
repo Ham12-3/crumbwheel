@@ -324,7 +324,7 @@ export class Player {
     const tone = 420 + 700 * open + 900 * rush;
     // A gust swells on the side it comes from, before it arrives.
     const gust = windNear(track, rider.s, run.hazards.clock);
-    const side = (from: number): number => Math.max(0, gust * from) * 0.62 + Math.abs(gust) * 0.14;
+    const side = (from: number): number => Math.max(0, gust * from) * 0.4 + Math.abs(gust) * 0.09;
     this.set('windL', wind + side(1), now, 0.95 + 0.12 * rush + 0.35 * Math.abs(gust), tone + 1500 * Math.abs(gust));
     this.set('windR', wind + side(-1), now, 1 + 0.12 * rush + 0.35 * Math.abs(gust), tone + 1500 * Math.abs(gust));
     this.set('city', 0.1, now);

@@ -1,10 +1,10 @@
 # Progress
 
 ## Now
-**M3, level 1 "Bakery window sill", is built from start to finish with sound, and is waiting for a person to play it.** Level 1 is now dressed for Christmas; `?plain` shows the approved look without it. M1's riding numbers are still locked (`tests/locked.test.ts`), and M2's look is the bar.
+**M4 is built: biscuit condition, the gull, level 2 "Washing lines" and level 3 "Chimney row", and it is waiting for a person to play it.** Level 1 is still dressed for Christmas (`?plain` turns that off). M1's riding numbers are still locked (`tests/locked.test.ts`).
 
 ## Next
-M4 (level 2 and biting), but only once level 1 has been played and approved.
+M5, but only once levels 2 and 3 have been played and approved. Still open from M3: the first two bends, the quiet alley and the two similar hops on level 1.
 
 ## Run it
 | Command | What it does |
@@ -14,17 +14,17 @@ M4 (level 2 and biting), but only once level 1 has been played and approved.
 | `npm test` | Simulation tests |
 | `node tools/look.ts <folder> 1280x720 corner overlook` | Quick pictures of any fixed view |
 | `node tools/compare.ts <round>` | Our pictures beside the reference photos |
-| `node tools/budget.ts` | Draw calls and triangles in view along level 1 |
-| `node tools/listen.ts <folder>` | Renders the sound of a whole ride to files and measures how loud each part is |
-| `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `sill.py`, `festive.py`, `textures.py`) |
+| `node tools/budget.ts` | Draw calls and triangles in view. Add `lines` or `chimneys` for levels 2 and 3 |
+| `node tools/listen.ts <folder>` | Renders the sound of a whole ride to files and measures how loud each part is. Add `lines` or `chimneys` |
+| `blender --background --python art/blender/mouse.py` | Rebuilds the mouse (also `props.py`, `sill.py`, `festive.py`, `perils.py`, `textures.py`) |
 | `node tools/pack.ts` | Compresses models and textures into `public/` |
 | `node tools/botrun.ts sill 20 [greedy]` | 20 bot runs of level 1, or steering for crystals |
 | `node tools/playcheck.ts` | Real key, touch and gamepad events in Chrome (needs `npm run dev`) |
 | `node tools/capture.ts m1` | Saves every fixed view and motion strip to `evidence/m1` |
-| `node tools/perf.ts` | Frame times for a whole level, with every hitch and where it happened. Run it with nothing else going |
+| `node tools/perf.ts` | Frame times for a whole level, with every hitch and where it happened. Run it with nothing else going. Usage: `node tools/perf.ts "start to finish" chimneys` |
 | `node tools/clumsy.ts` | A key-masher, to check falls are always shown first |
 
-Page options: level 1 is the default, `?plain` (level 1 without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
+Page options: level 1 is the default, `?track=lines` (level 2), `?track=chimneys` (level 3), `?plain` (level 1 without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
 
 ## Decisions
 Agreed changes to the spec:
@@ -69,6 +69,25 @@ Chosen for Christmas (asked for after M3):
 - Busiest view: 299 draws (limit 300) and 1.40 million triangles (limit 1.5 million). There is no room for more draws at the start of the level without removing something.
 - Evidence is in `evidence/christmas`.
 
+Chosen for M4:
+- The gull's order is fixed: shadow, call, swoop, strike at 2.6 s. It stops following the mouse 0.95 s before it strikes, so there is time to dodge or hop. A bite never knocks a balanced mouse off by itself.
+- Its first shadow is drawn in the road's own colour. The real one would fall far from the road, because the sun is so low.
+- A biscuit holds at most three bites. Every lantern after the first on level 3 has a fresh one, held by a clothes peg.
+- Wafer planks break a moment after the wheel touches them, so keep rolling. Sugar on a broken plank falls with it and cannot be picked up. A respawn puts both back.
+- Tea is simulated and tested, and the soggy look exists, but no level has tea yet. The spec uses it in level 4 (M5).
+- Wind is felt only after the smoke leans, the leaves fly and the gust is heard.
+- Levels 2 and 3 are not decorated for Christmas. Only level 1 was asked for.
+- The finish card and the pause panel link the levels. Enter on the finish card goes on.
+- Everything new is made by `art/blender/perils.py`, `src/game/art/perils.ts` and `src/audio/synth.ts`.
+
+## M4 measurements
+- Mac mini, Apple M6, Chrome without a window, High at 2560x1440, each level start to finish: 60 fps, longest frame 17 ms, no hitches. With Chrome's cap off, levels 2 and 3 average 133 and 134 fps. See `evidence/m4/perf.txt`. The gull's bill was remodelled after these runs (about 300 more triangles).
+- In view: up to 299 draws (level 1) and 1.49 million triangles (limits 300 and 1.5 million).
+- Bot: 20 of 20 on every level with no falls, about 92 s on level 2 and 96 s on level 3. Novice bot, 60 rides each: all finish, 2.2 falls a ride on level 2, 1.8 on level 3, 1.3 on level 1.
+- Sound: level 2 -22.4 LUFS, level 3 -20.8 LUFS, nothing clips. The gull's call is 3 to 8 dB above the wind and music. Nobody has judged it by ear yet.
+- Controls: 38 of 38. One check failed once, while several other Chrome windows were busy, and passed twice alone.
+- Whole build: 23.6 MB (limit 25 MB).
+
 ## M3 measurements
 - Mac mini, Apple M6, Chrome without a window, High at 2560x1440, whole level: 60 fps, worst 1% 16.8 ms, longest frame 17 ms. With Chrome's cap off: 129 fps. WebGL 2 and Low at 1080p, first 20 s: 60 fps, no hitches. See `evidence/m3/perf.txt`.
 - In view: up to 294 draw calls and 1.46 million triangles (limits 300 and 1.5 million).
@@ -92,5 +111,7 @@ Chosen for Christmas (asked for after M3):
 - S-bends of radius 6 at 6 to 7 m/s and radius 8 at 7 m/s are left out of the 1.1 m test. They sit at or past the tightest turn possible.
 - The gap itself still looks thin from far off, but orange flags now mark both edges.
 - On an upright phone, sharp bends run off the side of the screen.
-- Wafer does not crack yet. That belongs with the washing lines in level 2.
+- About 400 m into both new levels is where novice rides fall most: the last pair of spoons on level 2, the last windy stretch with the gull on level 3.
+- In the first 15 seconds, 8 of 60 novice rides fall on level 2 and 4 of 60 on level 3. The spec says nobody should.
+- The gull is bluer in shade than photo 14, and its bill less orange than photo 15.
 - Never run on: the Intel laptop, a real phone, a real gamepad.
