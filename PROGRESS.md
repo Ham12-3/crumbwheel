@@ -3,6 +3,10 @@
 ## Now
 **M4 is built: biscuit condition, the gull, level 2 "Washing lines" and level 3 "Chimney row", and it is waiting for a person to play it.** Level 1 is still dressed for Christmas (`?plain` turns that off). M1's riding numbers are still locked (`tests/locked.test.ts`).
 
+**It is online.** Play at https://crumbwheel.vercel.app. The code is at https://github.com/Ham12-3/crumbwheel (public), and every push to `master` puts a new version online.
+
+**The Christmas film** is [video/crumbwheel-merry-christmas.mp4](video/crumbwheel-merry-christmas.mp4): 60 s, 1080x1080, 60 fps. Every frame is the real game ridden by the bot, with special camera places for five shots. The sound is the game's own, over "We Wish You a Merry Christmas" (traditional) played by our own instruments.
+
 ## Next
 M5, but only once levels 2 and 3 have been played and approved. Still open from M3: the first two bends, the quiet alley and the two similar hops on level 1.
 
@@ -22,6 +26,7 @@ M5, but only once levels 2 and 3 have been played and approved. Still open from 
 | `node tools/playcheck.ts` | Real key, touch and gamepad events in Chrome (needs `npm run dev`) |
 | `node tools/capture.ts m1` | Saves every fixed view and motion strip to `evidence/m1` |
 | `node tools/perf.ts` | Frame times for a whole level, with every hitch and where it happened. Run it with nothing else going. Usage: `node tools/perf.ts "start to finish" chimneys` |
+| `node tools/film-score.ts <parts>`, `node tools/film.ts <parts>`, `zsh tools/film-cut.sh <parts> <out.mp4>` | Makes the film again: the music, the shots (needs `npm run dev`), then the join. `node tools/film.ts <folder> stills` takes three test frames of each shot |
 | `node tools/clumsy.ts` | A key-masher, to check falls are always shown first |
 
 Page options: level 1 is the default, `?track=lines` (level 2), `?track=chimneys` (level 3), `?plain` (level 1 without Christmas), `?track=corner` (the M2 corner), `?track=m1` (the grey M1 track), `?track=surfaces`, `?quality=high`, `low` or `phone`, `?upto=light`, `materials` or `detail`, `?mode=cosy` or `pure`, `?bot=1`, `?webgl`, `?shot=bend`, `?sheet=falling`.
